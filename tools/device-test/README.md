@@ -123,7 +123,7 @@ suite never requests a permission on its own.
 ## Safety guarantees
 
 - **The app is never installed, updated, downgraded, cleared, uninstalled or stripped of a permission.** Only
-  `io.github.alien2003.nightbaseline.test` is installed (`adb install -r -t`, no `-g`) and uninstalled.
+  `io.github.alien2003.nightbaseline.test` is installed (`adb install -r -t --user 0`, no `-g`) and uninstalled.
 - **Health Connect is read-only except for the one record of the test package** (above). The app-process steps reach
   Health Connect only through the app's `HealthConnectReader` / gateway (which have no write or delete method) and the
   snapshot's `readRecords`; the UI step drives the app's own screens, which read like when the owner opens them.

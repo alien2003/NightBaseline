@@ -318,7 +318,7 @@ interop: `.mise.toml` sets `ADB_WIN=adb.exe`, which works when `adb.exe` is on t
 
 ```sh
 "$ADB_WIN" devices
-"$ADB_WIN" install -r "$(wslpath -w app/build/outputs/apk/debug/app-debug.apk)"
+"$ADB_WIN" install -r --user 0 "$(wslpath -w app/build/outputs/apk/debug/app-debug.apk)"
 ```
 
 - **Do not use `./gradlew installDebug` in WSL.** It uses the Linux adb, which cannot see the phone.

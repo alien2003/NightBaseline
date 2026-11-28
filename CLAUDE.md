@@ -43,7 +43,8 @@ no internet. Current state and plan: `docs/STATUS.md` (read it first in a new se
 2. Toolchains only through mise (`.mise.toml`, following PulseStages). Docker only as a last resort and with consent.
 3. Caches and state in `.tooling/` inside the project (git-ignored).
 4. adb: only the Windows `adb.exe` through WSL interop (`ADB_WIN`), only the phone. Never `./gradlew installDebug` in
-   WSL; install with `"$ADB_WIN" install -r "$(wslpath -w <apk>)"`.
+   WSL; install with `"$ADB_WIN" install -r --user 0 "$(wslpath -w <apk>)"`: only the main profile (user 0), never
+   the phone's clone or work profiles.
    Emulators (AVDs nb-fold, nb-phone, nb-tablet, nb-api28 in `.tooling/android-user/avd`, KVM, headless) run inside
    WSL and are driven only with the Linux `adb` from `.tooling/android-sdk/platform-tools` addressed by `-s
    emulator-<port>`; that adb never talks to the phone. Emulators may be freely written to (synthetic data only).

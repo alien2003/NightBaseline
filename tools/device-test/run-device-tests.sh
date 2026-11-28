@@ -353,7 +353,7 @@ install_test_apk() {
   TEST_APK_ATTEMPTED=1
   local output
   # Never -g: that would grant the test package's WRITE_STEPS without asking.
-  output="$(adb_t 300 install -r -t "$(host_path "$TEST_APK")" 2>&1 | tr -d '\r')" || true
+  output="$(adb_t 300 install -r -t --user 0 "$(host_path "$TEST_APK")" 2>&1 | tr -d '\r')" || true
   ((DRY_RUN)) || grep -q '^Success' <<<"$output" || die "installing the test APK failed: $output"
   instrumentations_registered || die "the instrumentations $RUNNER and $SELF_RUNNER are not registered"
 }

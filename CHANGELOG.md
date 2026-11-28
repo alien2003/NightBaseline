@@ -10,44 +10,47 @@ section are absolute ([docs/development.md](docs/development.md#releases)).
 
 ## [Unreleased]
 
-### Fixed
+## [0.1.2] - 2026-11-28
 
-- **A back swipe from the right edge no longer makes the page disappear when you let go.** The page leaves, or comes
-  back, on the side your finger moved it to, from where you let go, on pages, tabs and Settings pages alike; a tab now
-  follows a swipe from the right edge too.
-- **A back swipe started while a cancelled one still returns follows your finger and then goes back smoothly**,
-  instead of jumping to the end in one frame.
-- **Pages and tabs settle sooner.** A slow frame no longer stretches the motion, and the pages below the shown one are
-  no longer drawn while hidden.
-
-- **Going back twice quickly, paging quickly or opening a link while a page moves no longer makes a page vanish.**
-  The page that was moving keeps moving from where it was; a second Back, a second step or a page opened over it
-  continues the same motion.
-- **Going back from a night or a measurement no longer stalls halfway.** The pages under the top one are prepared
-  ahead, and the page that comes back waits until the motion ends before it refreshes, so nothing heavy runs while it
-  moves.
-- **The Back key moves like every other Back.** A Back key that the system sends as a gesture now runs the app's own
-  motion, the same as Esc and the round Back button.
-- **The last Back at the start page always leaves the app**, even right after another Back.
+Navigation update. Every way of moving between pages now runs through one navigation model, so the back gesture,
+the Back key and button, taps, links, the bar and the keyboard all start at once, move the same way and can catch a
+motion that is still running.
 
 ### Changed
 
-- **Every way of moving between pages now starts at once and at the same speed.** A tap on a row, a tile, a link, the
-  bar, a round button, a key or Back all move the page in the very next frame on the same motion; taps no longer wait
+- **Every way of moving between pages starts at once and at the same speed.** A tap on a row, a tile, a link, the
+  bar, a round button, a key or Back moves the page in the very next frame on the same motion; taps no longer wait
   for their press to show first, the press lights up at the same time.
+- **Pages and tabs settle sooner.** A slow frame no longer stretches the motion, and the pages below the shown one
+  are prepared ahead but no longer drawn while hidden.
 - **History's list and calendar switch and its filters fade between results** instead of swapping them in one frame.
 
 ### Fixed
 
-- **A back swipe right after a cancelled one moves the page with your finger.** Before, the page could stay still and
-  then disappear at once (for example a night opened from History).
-- **The bar and the rail no longer flicker during a back swipe between tabs.** They show where you are going from the
-  start of a tap, and switch once when a back swipe is let go.
-- **The page edge stays exactly under your finger** when you swipe back and forth.
+- **Going back no longer stalls halfway and then jumps.** When you let go of a back swipe the page keeps moving from
+  where you let go, at once; the page that comes back waits until the motion ends before it refreshes, so nothing
+  heavy runs while it moves.
+- **A back swipe right after a cancelled one follows your finger** and then goes back smoothly, instead of standing
+  still and disappearing at once (for example a night opened from History).
+- **A back swipe from the right edge no longer makes the page disappear when you let go.** The page leaves, or comes
+  back, on the side your finger moved it to, on pages, tabs and Settings pages alike.
+- **Going back twice quickly, paging quickly or opening a link while a page moves no longer makes a page vanish.**
+  A second Back, a second step or a page opened over it continues the same motion from where it was.
+- **The back swipe on a measurement starts with your finger** instead of after a pause.
+- **The Back key moves like every other Back.** A Back key that the system sends as a gesture runs the app's own
+  motion, the same as Esc and the round Back button.
 - **Every back button behaves like the back gesture**, including the ones on Settings pages, in the two-pane and
   tabletop layouts and in setup; two quick Backs go back twice.
-- **The first sheet you open after launch no longer stalls.**
+- **The bar and the rail no longer flicker during a back swipe between tabs.** They show where you are going from the
+  start of a tap, and switch once when a back swipe is let go.
+- **The last Back at the start page always leaves the app**, even right after another Back.
 - A banner that is shown and hidden again quickly no longer jumps.
+
+### Known issues
+
+- A measurement or the About page can slide in empty for a moment before its content appears.
+- The first sheet opened after starting the app can stutter.
+- During a back swipe the page edge can trail the finger by a few pixels.
 
 ## [0.1.1] - 2026-11-27
 
@@ -265,6 +268,7 @@ a medical device.
 - Release APKs are signed with one release key; certificate SHA-256
   `26:EC:1D:EC:35:93:AD:CE:D2:68:BB:64:1E:CB:74:7B:2E:8B:15:42:D5:66:24:78:20:2F:E0:C6:B1:F4:D3:77`.
 
-[Unreleased]: https://github.com/alien2003/NightBaseline/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/alien2003/NightBaseline/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/alien2003/NightBaseline/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/alien2003/NightBaseline/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/alien2003/NightBaseline/releases/tag/v0.1.0

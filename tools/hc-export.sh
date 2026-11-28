@@ -27,7 +27,7 @@ if (( BUILD )); then
   (cd "$ROOT" && ./gradlew :hc-exporter:assembleDebug -q --console=plain)
   APK="$ROOT/tools/hc-exporter/build/outputs/apk/debug/hc-exporter-debug.apk"
   echo "installing exporter"
-  adb install -r "$(wslpath -w "$APK")" >/dev/null
+  adb install -r --user 0 "$(wslpath -w "$APK")" >/dev/null
 fi
 
 echo "granting READ permissions over adb (may be refused by the platform)"
