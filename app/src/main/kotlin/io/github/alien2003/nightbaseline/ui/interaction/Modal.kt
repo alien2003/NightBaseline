@@ -29,7 +29,19 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -43,6 +55,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import io.github.alien2003.nightbaseline.R
 import io.github.alien2003.nightbaseline.ui.theme.NbTheme
@@ -117,10 +130,18 @@ class ModalState internal constructor(
         internal set
 
     /**
-     * True while the host's parked panel warms up (round 8): drawn in its rest pose at an imperceptible alpha, so its
-     * render paths are warmed where it will be drawn. Snapshot state (read in the panel's layer).
+     * True while the host's parked panel warms up (round 8): drawn invisibly in the poses of [warmP], so its render
+     * paths are warmed where it will be drawn. Snapshot state (read in the panel's layer).
      */
     internal var warmPose: Boolean by mutableStateOf(false)
+
+    /**
+     * The p the warm-up draws the panel and the scrim at (round 9): the poses of an open, not only its rest, so the
+     * render paths of the open's frames are compiled during the warm-up (measured on the emulator: the first open on a
+     * Metric page compiled four shader programs in its first frames, about 240 ms on the render thread, among them the
+     * scrim at an alpha below 1). Snapshot state (read in the layers).
+     */
+    internal var warmP: Float by mutableFloatStateOf(1f)
 
     /** Panel height in px, measured by the panel. */
     var panelHeight: Float by mutableFloatStateOf(0f)
@@ -385,8 +406,9 @@ const val MODAL_PANEL_TAG: String = "nb-modal-panel"
  * there. Re-opening while it leaves continues from where it is. The scrim's alpha is p; it takes touches only while the
  * panel is wanted open. The overscroll is off inside the panel.
  *
- * [prewarm] (round 8, item 4; R3-5): the panel of this value is composed shortly after the host first appears, measured,
- * drawn once invisibly (warm render paths) and then parked: kept composed and measured in the same place of the
+ * [prewarm] (round 8, item 4; R3-5): the panel of this value is composed shortly after the host first appears (on a
+ * pushed page: once the page's push has settled, round 9), measured, drawn invisibly in an open's poses for a few
+ * frames (warm render paths, [PREWARM_POSES]) and then parked: kept composed and measured in the same place of the
  * composition the open panel uses, not drawn, placed outside the window (no input reaches it), without semantics. Its
  * open then composes and measures nothing: it only changes the layer's properties and starts the spring (round 5
  * dropped the warmed panel after two frames, so the first open composed it again).
@@ -434,11 +456,21 @@ fun <T : Any> ModalHost(
             retained.value = null
         }
     }
+    val pageCap = LocalNbLayerCap.current
     if (prewarm != null) {
         LaunchedEffect(park) {
             repeat(PREWARM_AFTER_FRAMES) { withFrameNanos { } }
+            // Round 9: a host on a pushed page (Metric's explainer) parks its panel once the page's own push has
+            // settled, so the panel's composition and warm-up never land in a frame of the push.
+            if (pageCap != null) snapshotFlow { pageCap.hostMoving() }.first { !it }
             park.composed = true
-            repeat(PREWARM_FRAMES) { withFrameNanos { } }
+            for (pose in PREWARM_POSES) {
+                state.warmP = pose.p
+                park.offscreen = pose.offscreen
+                withFrameNanos { }
+            }
+            state.warmP = 1f
+            park.offscreen = false
             park.warm = true
         }
     }
@@ -474,13 +506,29 @@ private fun <T : Any> ModalPanel(
 private class ModalPark {
     var composed: Boolean by mutableStateOf(false)
     var warm: Boolean by mutableStateOf(false)
+
+    /** The warm-up frame draws the whole host into an offscreen buffer at an imperceptible alpha (else: one pixel). */
+    var offscreen: Boolean by mutableStateOf(false)
 }
+
+/** One frame of a parked panel's warm-up: its pose [p] and how it is kept invisible ([ModalPark.offscreen]). */
+internal class WarmFrame(
+    val p: Float,
+    val offscreen: Boolean,
+)
 
 /**
  * The layer of a modal that may be parked ([parked] reads true): while parked it is drawn only during its warm-up
- * frames, at an imperceptible alpha (an alpha of 0 is skipped by the renderer, so nothing would be warmed), and after
- * them it records nothing and is placed outside the window, so no touch can reach it. The chain is the same parked or
- * open: opening only changes this layer's properties and its placement.
+ * frames ([PREWARM_POSES]: offscreen at an imperceptible alpha or on screen through one pixel), and after them it
+ * records nothing and is placed outside the window, so no touch can reach it. The chain is the same parked or open:
+ * opening only changes this layer's properties and its placement.
+ *
+ * Round 9: round 8 drew the warm-up at an alpha of 1/100 only. An alpha below 1 draws the whole layer into an
+ * offscreen buffer and blends it back, so some of the open's on-screen draws (the glass layer's composite) still
+ * compiled their shader programs in the open's first frames. The warm-up now also draws on screen, clipped to one
+ * pixel ([PREWARM_POSES]): a rectangular clip is a scissor, which changes no program, every draw that covers the pixel
+ * (the scrim, the panel's surface and its glass) takes the open's own path once, and one pixel for two frames is not
+ * visible. The offscreen frames still issue every other draw of the panel (text, cards, buttons).
  */
 private fun Modifier.parkedModal(
     park: ModalPark,
@@ -488,8 +536,16 @@ private fun Modifier.parkedModal(
 ): Modifier =
     this
         .offset { if (parked() && park.warm) IntOffset(0, PARKED_OFFSET_PX) else IntOffset.Zero }
-        .graphicsLayer { alpha = if (parked()) PREWARM_ALPHA else 1f }
-        .drawWithContent { if (!parked() || !park.warm) drawContent() }
+        .graphicsLayer {
+            val warming = parked()
+            val offscreen = warming && park.offscreen
+            alpha = if (offscreen) PREWARM_ALPHA else 1f
+            clip = warming && !offscreen
+            shape = if (clip) WarmPixel else RectangleShape
+        }.drawWithContent {
+            if (!parked() || !park.warm) drawContent()
+            if (parked() && !park.warm && park.offscreen) warmRoundRects()
+        }
 
 /** The scrim and the panel of a modal. [hidden]: parked, no semantics and no input. */
 @Composable
@@ -513,7 +569,7 @@ private fun ModalLayer(
                 Modifier
                     .matchParentSize()
                     .testTag(MODAL_SCRIM_TAG)
-                    .graphicsLayer { alpha = state.p.coerceIn(0f, 1f) }
+                    .graphicsLayer { alpha = (if (state.warmPose) state.warmP else state.p).coerceIn(0f, 1f) }
                     .background(NbTheme.colors.scrim)
                     .then(
                         if (wanted) {
@@ -542,7 +598,7 @@ fun Modifier.modalPanel(state: ModalState): Modifier =
         .onSizeChanged { state.panelHeight = it.height.toFloat() }
         .graphicsLayer {
             val warm = state.warmPose
-            val p = if (warm) 1f else state.p
+            val p = if (warm) state.warmP else state.p
             val pose = NbPoses.modal(state.kind.kind, p, size.height)
             if (!warm && p > 0f && p < 1f) {
                 NbMotionProbe.frames?.invoke(
@@ -591,16 +647,16 @@ fun Modifier.sheetNestedScroll(state: ModalState): Modifier {
 /**
  * The scroll state of a panel's content that starts at its top on every open: a parked panel ([ModalHost] prewarm,
  * round 8) stays composed between opens, so its scroll position is reset once it is hidden (at rest, never in an
- * open's frame).
+ * open's frame). Round 9: the open and the close are read in the effect, not in the composition, so an open does not
+ * recompose the panel that uses it (round 8 keyed the effect on `target`: the parked explainer recomposed in its open
+ * frame).
  */
 @Composable
 fun ModalScope.rememberNbPanelScrollState(): ScrollState {
     val scroll = rememberNbScrollState()
     val modal = state
-    LaunchedEffect(modal, modal.target) {
-        if (modal.target) return@LaunchedEffect
-        snapshotFlow { modal.p }.first { it <= 0f }
-        if (scroll.value != 0) scroll.scrollTo(0)
+    LaunchedEffect(modal, scroll) {
+        snapshotFlow { !modal.target && modal.p <= 0f }.collect { hidden -> if (hidden && scroll.value != 0) scroll.scrollTo(0) }
     }
     return scroll
 }
@@ -613,11 +669,78 @@ private class RetainedValue<T : Any> {
 /** Frames after the host appears before the prewarm (the launch's own frames come first). */
 private const val PREWARM_AFTER_FRAMES = 12
 
-/** Frames the parked panel is drawn after it is composed (its warm-up). */
-private const val PREWARM_FRAMES = 2
+/**
+ * The frames of a parked panel's warm-up after it is composed (round 9): an open's pose on the way (the scrim below
+ * full alpha, the panel moving) and its rest, each drawn offscreen and on screen, so the render paths of an open's
+ * frames are taken once before it (round 8 drew two frames of the rest pose offscreen only).
+ */
+internal val PREWARM_POSES: List<WarmFrame> =
+    listOf(
+        // Offscreen at 1/100: every draw of the panel is issued (text, cards, buttons; the offscreen buffer's paths).
+        WarmFrame(PREWARM_MID_P, offscreen = true),
+        WarmFrame(1f, offscreen = true),
+        // On screen through one pixel: the scrim, the surface and its glass take the open's own on-screen paths.
+        WarmFrame(PREWARM_MID_P, offscreen = false),
+        WarmFrame(1f, offscreen = false),
+    )
 
-/** The parked panel's alpha: drawn during its warm-up (an alpha of 0 is skipped by the renderer), imperceptible. */
+/** The pose of the warm-up's frames on the way: the scrim below full alpha, the panel moving. */
+private const val PREWARM_MID_P = 0.5f
+
+/** The alpha of an offscreen warm-up frame: drawn (an alpha of 0 is skipped by the renderer), imperceptible. */
 private const val PREWARM_ALPHA = 0.01f
+
+/**
+ * The rounded rectangles the glass draws only while a panel moves (round 9, measured on the emulator): the glass
+ * blurs a scaled-down copy of the page behind it, and at some of the open's heights the copy's scale is not uniform,
+ * so the page's round corners become elliptical; Skia then compiles its elliptical and general rounded-rectangle
+ * programs in a frame of the open (about 80 ms). Drawn once during the offscreen warm-up (invisible: the layer's alpha
+ * is 1/100), opaque and translucent, so those programs exist before the first open.
+ */
+private fun DrawScope.warmRoundRects() {
+    val box = Size(WARM_RECT_PX, WARM_RECT_PX)
+    val radius = CornerRadius(WARM_RADIUS_PX)
+    val complex =
+        Path().apply {
+            addRoundRect(RoundRect(Rect(Offset.Zero, box), topLeft = radius, topRight = radius))
+        }
+    val elliptic = CornerRadius(WARM_RADIUS_PX, WARM_RADIUS_PX * 2f)
+    for (color in listOf(Color.Black, Color.Black.copy(alpha = WARM_TRANSLUCENT))) {
+        val brush = Brush.verticalGradient(listOf(color, Color.White.copy(alpha = color.alpha)))
+        scale(WARM_SCALE_X, WARM_SCALE_Y, pivot = Offset.Zero) {
+            drawRoundRect(color, size = box, cornerRadius = radius)
+            drawRoundRect(brush, size = box, cornerRadius = radius)
+            drawPath(complex, color)
+            drawPath(complex, brush)
+        }
+        drawRoundRect(color, size = box, cornerRadius = elliptic)
+        drawRoundRect(brush, size = box, cornerRadius = elliptic)
+        drawPath(complex, color)
+        drawPath(complex, brush)
+    }
+}
+
+/** The warm-up's rounded rectangles: their size, radius, a non-uniform scale and a translucent alpha. */
+private const val WARM_RECT_PX = 48f
+private const val WARM_RADIUS_PX = 12f
+private const val WARM_SCALE_X = 0.79f
+private const val WARM_SCALE_Y = 0.77f
+private const val WARM_TRANSLUCENT = 0.5f
+
+/** The clip of a warming panel: one pixel at the bottom centre of the window, inside the scrim and a sheet's surface. */
+private val WarmPixel: Shape =
+    object : Shape {
+        // A rectangle outline: the renderer clips it as a rectangle (a scissor), never as a path.
+        override fun createOutline(
+            size: Size,
+            layoutDirection: LayoutDirection,
+            density: Density,
+        ): Outline {
+            val x = (size.width / 2f).toInt().toFloat()
+            val y = (size.height - 1f).coerceAtLeast(0f)
+            return Outline.Rectangle(Rect(x, y, x + 1f, y + 1f))
+        }
+    }
 
 /** Where a parked panel is placed after its warm-up: far below the window, so hit testing never finds it. */
 private const val PARKED_OFFSET_PX = 1_000_000

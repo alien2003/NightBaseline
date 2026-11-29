@@ -31,6 +31,9 @@ internal class NbLayerCap(
     /** True while this layer is held at CREATED. */
     fun capped(): Boolean = transition.running && key != transition.restTop && bornIn != transition.motionSerial
 
+    /** True while the host of this layer runs a motion (snapshot state: a reader is told when it comes to rest). */
+    fun hostMoving(): Boolean = transition.moving
+
     /** Runs [listener] whenever the host starts moving or comes to rest; returns its removal. */
     fun watch(listener: () -> Unit): () -> Unit = transition.onMoving { listener() }
 }

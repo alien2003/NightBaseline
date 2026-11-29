@@ -82,6 +82,8 @@ import io.github.alien2003.nightbaseline.ui.material.shellSurface
 import io.github.alien2003.nightbaseline.ui.model.MetricState
 import io.github.alien2003.nightbaseline.ui.model.rememberUiText
 import io.github.alien2003.nightbaseline.ui.shell.AppScaffold
+import io.github.alien2003.nightbaseline.ui.shell.CountComposition
+import io.github.alien2003.nightbaseline.ui.shell.countMeasure
 import io.github.alien2003.nightbaseline.ui.theme.NbDimens
 import io.github.alien2003.nightbaseline.ui.theme.NbShapes
 import io.github.alien2003.nightbaseline.ui.theme.NbSpace
@@ -709,7 +711,14 @@ private fun ExplainerOverlay(
     actions: MetricDetailActions,
 ) {
     val text = rememberUiText()
-    ModalHost(state.explainerOpen.takeIf { it }, onDismiss = actions.onCloseExplainer, kind = infoModalKind(layout)) {
+    // Round 9: the page's own explainer is parked once the page has settled, like the app's (another host: the
+    // first open on a Metric page composed, measured and drew the whole sheet for the first time in its open frame).
+    ModalHost(
+        state.explainerOpen.takeIf { it },
+        onDismiss = actions.onCloseExplainer,
+        kind = infoModalKind(layout),
+        prewarm = true,
+    ) {
         RangeExplainerPanel(layout, sideLine = text.sideLine(state))
     }
 }
@@ -724,10 +733,13 @@ fun ModalScope.RangeExplainerPanel(
     layout: LayoutSpec,
     sideLine: String?,
 ) {
+    CountComposition("RangeExplainerPanel")
     val text = rememberUiText()
     // A parked panel (the app's prewarmed explainer, round 8) stays composed between opens: it opens at its top.
     val scroll = rememberNbPanelScrollState()
-    InfoPanel(layout, text.string(R.string.explainer_title)) { modifier, inner -> ExplainerBody(sideLine, inner, modifier, scroll) }
+    InfoPanel(layout, text.string(R.string.explainer_title)) { modifier, inner ->
+        ExplainerBody(sideLine, inner, modifier.countMeasure("RangeExplainerBody"), scroll)
+    }
 }
 
 /** The [ModalKind] of an [InfoPanel] in [layout]: a sheet on phone-like windows, a centred dialog from Medium up. */

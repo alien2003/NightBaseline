@@ -17,6 +17,7 @@ import io.github.alien2003.nightbaseline.ui.model.ChartPeriod
 import io.github.alien2003.nightbaseline.ui.model.MetricState
 import io.github.alien2003.nightbaseline.ui.model.MetricUi
 import io.github.alien2003.nightbaseline.ui.model.NightState
+import io.github.alien2003.nightbaseline.ui.model.NightUi
 import io.github.alien2003.nightbaseline.ui.settings.SourceNames
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -135,6 +137,33 @@ class MetricDetailViewModel
                     loading = true,
                 )
 
+            /**
+             * Builds, off the main thread, the states of the Metric pages Home's rows open (each of [metrics] without
+             * an anchor or a chosen period: Home's route) into [AppData.screens] (round 9: Home calls it whenever it
+             * shows new data, so the first Metric push after a cold launch finds its state ready instead of sliding in
+             * as the skeleton while the tap's own [prefetch] still reads). The night evaluation is shared by every
+             * metric; a newer call replaces the states, so a cached state follows the data Home shows.
+             */
+            fun prefetchHome(
+                data: AppData,
+                metrics: List<MetricId>,
+            ) {
+                val wanted = metrics.distinct()
+                if (wanted.isEmpty()) return
+                data.prefetchScope.launch {
+                    val settings = data.settings.first()
+                    val all = data.allNights.first()
+                    val runs = data.recentRuns.first()
+                    val access = data.access.status.value
+                    val shared = Shared.of(settings, access, all, runs, data.now(), data.zoneId())
+                    val lastSync = data.lastRead(runs)
+                    for (m in wanted) {
+                        yield()
+                        data.screens.put(cacheKey(m, null, null), build(m, null, null, shared, lastSync))
+                    }
+                }
+            }
+
             /** The pure mapping (shared with the two-pane Home detail pane and the tests). */
             @Suppress("LongParameterList")
             fun build(
@@ -148,15 +177,53 @@ class MetricDetailViewModel
                 now: Instant,
                 zone: ZoneId,
                 lastSync: String?,
+            ): MetricDetailState = build(metric, anchorDate, chosen, Shared.of(settings, access, all, runs, now, zone), lastSync)
+
+            /** What every metric's state is built from: the evaluated nights and the screen-level state of the newest. */
+            private class Shared(
+                val sourcePackage: String,
+                val params: AlgoParams,
+                val records: List<NightRecord>,
+                val nights: List<NightUi>,
+                /** The anchor when no night is stored: the wake date expected now. */
+                val expectedWake: LocalDate,
+                val notice: MetricNotice?,
+                val source: String,
+            ) {
+                companion object {
+                    @Suppress("LongParameterList")
+                    fun of(
+                        settings: AppSettings,
+                        access: AccessStatus?,
+                        all: List<NightRecord>,
+                        runs: List<RunLogLine>,
+                        now: Instant,
+                        zone: ZoneId,
+                    ): Shared {
+                        val params = settings.algoParams()
+                        val records = NightPresenter.mergeSources(all, settings.sourcePackage)
+                        val nights = NightPresenter.nights(records, params, zone, access)
+                        val home = NightPresenter.resolveHome(now, zone, settings, access, nights, false, runs)
+                        val source = SourceNames.display(access?.sourceLabel, settings.sourcePackage)
+                        val expected = NightPresenter.expectedWakeDate(now, zone)
+                        return Shared(settings.sourcePackage, params, records, nights, expected, noticeOf(home.night.state), source)
+                    }
+                }
+            }
+
+            private fun build(
+                metric: MetricId,
+                anchorDate: LocalDate?,
+                chosen: ChartPeriod?,
+                shared: Shared,
+                lastSync: String?,
             ): MetricDetailState {
-                val params = settings.algoParams()
-                val records = NightPresenter.mergeSources(all, settings.sourcePackage)
-                val nights = NightPresenter.nights(records, params, zone, access)
+                val nights = shared.nights
                 val anchorNight = anchorDate?.let { d -> nights.firstOrNull { it.wakeDate == d } } ?: nights.firstOrNull()
-                val anchor = anchorNight?.wakeDate ?: anchorDate ?: NightPresenter.expectedWakeDate(now, zone)
+                val anchor = anchorNight?.wakeDate ?: anchorDate ?: shared.expectedWake
                 val metricUi = anchorNight?.metrics?.firstOrNull { it.metric == metric } ?: MetricUi(metric, MetricState.NotProvided)
                 val series =
-                    NightPresenter.series(metric, records, anchor, params, settings.sourcePackage).takeIf { s ->
+                    NightPresenter.series(metric, shared.records, anchor, shared.params, shared.sourcePackage).takeIf { s ->
                         s.points.any {
                             it.value !=
                                 null
@@ -164,15 +231,14 @@ class MetricDetailViewModel
                     }
                 val stored = series?.let(NightPresenter::storedNights) ?: 0
                 val period = chosen ?: if (stored < ChartPeriod.Month.nights) ChartPeriod.Week else ChartPeriod.Month
-                val home = NightPresenter.resolveHome(now, zone, settings, access, nights, false, runs)
                 return MetricDetailState(
                     metric = metricUi,
                     anchorDate = anchor,
                     series = series,
-                    source = SourceNames.display(access?.sourceLabel, settings.sourcePackage),
+                    source = shared.source,
                     period = period,
-                    countedSide = countedSide(metric, params),
-                    notice = noticeOf(home.night.state),
+                    countedSide = countedSide(metric, shared.params),
+                    notice = shared.notice,
                     lastSync = lastSync,
                     notProvidedSince =
                         series

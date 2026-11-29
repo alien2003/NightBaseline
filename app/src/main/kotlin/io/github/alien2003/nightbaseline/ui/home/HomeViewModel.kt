@@ -11,6 +11,7 @@ import io.github.alien2003.nightbaseline.data.local.NightRecord
 import io.github.alien2003.nightbaseline.data.local.RunLogLine
 import io.github.alien2003.nightbaseline.data.local.settings.AppSettings
 import io.github.alien2003.nightbaseline.ui.learning.LearningState
+import io.github.alien2003.nightbaseline.ui.metric.MetricDetailViewModel
 import io.github.alien2003.nightbaseline.ui.model.BannerKind
 import io.github.alien2003.nightbaseline.ui.model.ManualCheckUi
 import io.github.alien2003.nightbaseline.ui.settings.SourceNames
@@ -97,6 +98,9 @@ class HomeViewModel
             val recent = nights.take(HomeState.STRIP).reversed()
             if (r.learning) return HomeUi.Learning(LearningState(r.night, recent, source, r.lastNightShort))
             val metricsNight = r.lastResult ?: r.night
+            // Round 9: the Metric pages Home's rows open are built ahead on the compute dispatcher, so the first push
+            // after a cold launch shows its content from its first frame (a tap's own prefetch came too late).
+            MetricDetailViewModel.prefetchHome(data, metricsNight.metrics.map { it.metric })
             val series =
                 metricsNight.metrics.associate { m ->
                     m.metric to NightPresenter.series(m.metric, records, metricsNight.wakeDate, params, settings.sourcePackage)
