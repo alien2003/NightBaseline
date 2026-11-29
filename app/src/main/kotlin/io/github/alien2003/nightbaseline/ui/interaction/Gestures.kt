@@ -24,7 +24,8 @@ import kotlin.math.abs
  * Rule A of ADR 0011, the one axis lock of the app: a horizontal gesture claims the pointer only when the finger has
  * moved more than the touch slop **and** more horizontally than vertically at that moment; otherwise the vertical
  * scroll keeps it. Once claimed, horizontal moves are consumed and reported to [onDrag]; [onEnd] gets the total
- * horizontal travel and the release velocity (px/s); a gesture taken by someone else ends with [onCancel].
+ * horizontal travel and the release velocity (px/s); a gesture taken by someone else, or cancelled by the platform
+ * (an edge stroke it takes for the back gesture), ends with [onCancel].
  */
 @Suppress("CyclomaticComplexMethod", "LoopWithTooManyJumpStatements") // One state machine: slop, claim, drag, end.
 private suspend fun PointerInputScope.horizontalGestures(
@@ -46,7 +47,13 @@ private suspend fun PointerInputScope.horizontalGestures(
             val event = awaitPointerEvent()
             val change = event.changes.firstOrNull { it.id == down.id } ?: break
             if (!change.pressed) {
-                if (claimed) {
+                if (claimed && change.isConsumed) {
+                    // Round 8 (measurement 6): a cancel, not a lift. The platform takes an edge stroke for the back
+                    // gesture after the app has seen its first moves and cancels the pointer; Compose delivers the
+                    // cancel as an up that is already consumed. It ends nothing: before round 8 it was taken as a
+                    // release and stepped the night pager under the back gesture (2 of 10 stair strokes).
+                    onCancel()
+                } else if (claimed) {
                     // The lift is a sample too: its travel and its time count (review: the up was dropped).
                     total += change.positionChange().x
                     tracker.addDataPoint(change.uptimeMillis, change.position.x)

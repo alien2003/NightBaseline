@@ -14,9 +14,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
 import io.github.alien2003.nightbaseline.ui.components.NbText
 import io.github.alien2003.nightbaseline.ui.material.EffectsDecision
 import io.github.alien2003.nightbaseline.ui.theme.NightBaselineTheme
@@ -239,6 +243,40 @@ class NavRound8Test {
         view.draw(android.graphics.Canvas(bitmap))
     }
 
+    @Test
+    fun `item 5 (measurement 6) - an edge stroke the platform cancels for the back gesture never steps the pager`() {
+        var previous = 0
+        var next = 0
+        controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        activity.setContent {
+            NightBaselineTheme(darkTheme = true, effects = EffectsDecision.ForcedSolid) {
+                Box(Modifier.fillMaxSize().testTag("pager").nbStepArea(onPrevious = { previous++ }, onNext = { next++ }))
+            }
+        }
+        idle()
+        val pager = compose.onNodeWithTag("pager")
+        // The stroke from the left edge as the app sees it before the platform takes it for Back: a down at the
+        // edge, moves well past the touch slop and the step distance, then the platform's cancel.
+        for (stroke in 1..STROKES) {
+            pager.performTouchInput {
+                down(Offset(2f, centerY))
+                repeat(EDGE_MOVES) { moveBy(Offset(EDGE_STEP_PX, 0f)) }
+                cancel()
+            }
+            idle()
+            // Before round 8 the cancel was taken as a lift: the projected travel stepped to the previous night.
+            assertEquals("stroke $stroke: no step from a cancelled edge stroke", 0, previous + next)
+        }
+        // The same stroke lifted is a step (the control).
+        pager.performTouchInput {
+            down(Offset(2f, centerY))
+            repeat(EDGE_MOVES) { moveBy(Offset(EDGE_STEP_PX, 0f)) }
+            up()
+        }
+        idle()
+        assertEquals("a lifted swipe steps once", 1, previous)
+    }
+
     private companion object {
         const val NANOS_PER_MS = 1_000_000L
         const val RUN_FRAMES = 90
@@ -246,5 +284,8 @@ class NavRound8Test {
         const val TOL_PX = 0.5f
         const val SHEET_ROWS = 40
         const val PARK_WAIT = 30
+        const val STROKES = 10
+        const val EDGE_MOVES = 8
+        const val EDGE_STEP_PX = 40f
     }
 }
