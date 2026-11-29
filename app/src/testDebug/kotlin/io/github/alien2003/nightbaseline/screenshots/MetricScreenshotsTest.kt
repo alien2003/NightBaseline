@@ -190,7 +190,7 @@ class MetricScreenshotsTest(
         show { CatalogFrame(config, Modifier.fillMaxSize()) { MetricDetailScreen(state, layout, scroll = scroll) } }
         checkTexts(name)
         checkTargets(name, layout)
-        val split = layout.mode == LayoutMode.Book || layout.mode == LayoutMode.Tabletop || state.explainerOpen
+        val split = layout.split != null || layout.mode == LayoutMode.Tabletop || state.explainerOpen
         if (split) {
             write(name, compose.onRoot().captureToImage().asAndroidBitmap())
             if (scroll.maxValue > 0 && !state.explainerOpen) {

@@ -75,14 +75,11 @@ enum class NavigationKind {
     /** Floating bottom bar. */
     Bar,
 
-    /** Floating rail, icon + label. */
-    Rail,
-
-    /** Floating rail, icons only (WideShort). */
+    /**
+     * Floating rail, icons only (labels as content description and tooltip): WideShort and every split layout (Book,
+     * Medium, Expanded, Large, ExtraLarge; ADR 0013).
+     */
     RailIcons,
-
-    /** Labelled wide rail (Large, ExtraLarge). */
-    RailLabelled,
 }
 
 /** The one layout decision passed down the UI tree. */
@@ -94,7 +91,7 @@ data class LayoutSpec(
     val navigation: NavigationKind,
     /** Side gutter. */
     val gutter: Dp,
-    /** Whether list-detail shows two panes (two-pane rule of `layouts.md` 3.3, or forced by a book fold). */
+    /** Whether list-detail shows two panes: exactly the split layouts ([split] is set; ADR 0013). */
     val twoPanes: Boolean,
     /** Window width. */
     val widthDp: Float,
@@ -104,6 +101,12 @@ data class LayoutSpec(
     val verticalFold: FoldInfo? = null,
     /** The separating horizontal fold, if any. */
     val horizontalFold: FoldInfo? = null,
+    /**
+     * The split line of the two panes (ADR 0013, `layouts.md` 3.3): the separating vertical fold in Book, otherwise a
+     * seam at the fixed proportion of [splitLineOf] (`separating = false`, nothing occluded). Null in the layouts
+     * without the split (Glance, Compact, CompactShort, WideShort, Tabletop).
+     */
+    val split: FoldInfo? = null,
 )
 
 private const val GLANCE_MIN = 320f
@@ -113,23 +116,48 @@ private const val MEDIUM_W = 600f
 private const val EXPANDED_W = 840f
 private const val LARGE_W = 1200f
 private const val XL_W = 1600f
-private const val LIST_PANE_MIN = 320f
-private const val DETAIL_PANE_MIN = 360f
-private const val MAX_PANE_FONT_SCALE = 1.5f
-private const val PANE_SPACER = 24f
-private const val PANE_SPACER_MEDIUM = 16f
 private const val DEFAULT_WIDTH_DP = 412f
 private const val DEFAULT_HEIGHT_DP = 915f
 
-/** `layouts.md` 3.2 and 3.3: picks exactly one mode, its navigation, gutter and whether two panes fit. Pure. */
+/** Share of the width after the rail that the start (list) pane takes up to the split line (ADR 0013). */
+const val SPLIT_SHARE: Float = 0.42f
+
+/** The start pane's content never grows past this; the extra width goes to the detail pane (`listPaneMax`). */
+const val SPLIT_LIST_MAX_DP: Float = 400f
+
+/** The modes that split the window into two panes (ADR 0013): one layout family for book, open and tablet. */
+val SPLIT_MODES: Set<LayoutMode> =
+    setOf(LayoutMode.Book, LayoutMode.Medium, LayoutMode.Expanded, LayoutMode.Large, LayoutMode.ExtraLarge)
+
+/**
+ * `layouts.md` 3.2 and 3.3: picks exactly one mode, its navigation, gutter and the split line of the two panes. Pure.
+ * Book, Medium, Expanded, Large and ExtraLarge are one layout family (ADR 0013): the same two panes, the same icon
+ * rail; they differ only in where the split line is (at the hinge in Book, at [SPLIT_SHARE] otherwise).
+ */
 fun resolveLayout(inputs: LayoutInputs): LayoutSpec {
     val vFold = inputs.verticalFold?.takeIf { it.separating }
     val hFold = inputs.horizontalFold?.takeIf { it.separating }
     val mode = modeOf(inputs.widthDp, inputs.heightDp, vFold, hFold)
     val navigation = navigationOf(mode)
     val gutter = gutterOf(mode)
-    val twoPanes = twoPanes(inputs, mode, navigation, gutter)
-    return LayoutSpec(mode, navigation, gutter, twoPanes, inputs.widthDp, inputs.heightDp, vFold, hFold)
+    val split = if (mode in SPLIT_MODES) vFold ?: splitLineOf(inputs.widthDp, gutter) else null
+    return LayoutSpec(mode, navigation, gutter, split != null, inputs.widthDp, inputs.heightDp, vFold, hFold, split)
+}
+
+/**
+ * The split line of a split layout without a separating fold (ADR 0013), in dp from the start edge: the rail area plus
+ * [SPLIT_SHARE] of the rest, at most so far that the start pane's content is [SPLIT_LIST_MAX_DP] wide (rail area +
+ * gutter + content + the 12 dp clearance before the line). The owner's open inner screen (692 dp) gets the line at
+ * about 346 dp, where the hinge of the half-open book is.
+ */
+fun splitLineOf(
+    widthDp: Float,
+    gutter: Dp,
+): FoldInfo {
+    val rail = NbDimens.railArea.value
+    val byShare = rail + (widthDp - rail) * SPLIT_SHARE
+    val cap = rail + gutter.value + SPLIT_LIST_MAX_DP + NbDimens.hingeClearance.value
+    return FoldInfo(minOf(byShare, cap), separating = false)
 }
 
 @Suppress("CyclomaticComplexMethod") // The ordered rule table of layouts.md 3.2; each line is one mode.
@@ -158,16 +186,10 @@ private fun navigationOf(mode: LayoutMode): NavigationKind =
 
         LayoutMode.Tabletop, LayoutMode.Compact, LayoutMode.CompactShort -> NavigationKind.Bar
 
-        // Book always gets the rail (review round 1, integration): a bar inside a 346 dp start pane read as a phone
-        // layout on an open book. It is the icon rail (labels as content description and tooltip, like WideShort): a
-        // labelled rail grows with its labels and would leave the start half too narrow for the list (layouts.md 4.2).
-        LayoutMode.Book -> NavigationKind.RailIcons
-
-        LayoutMode.WideShort -> NavigationKind.RailIcons
-
-        LayoutMode.Medium, LayoutMode.Expanded -> NavigationKind.Rail
-
-        LayoutMode.Large, LayoutMode.ExtraLarge -> NavigationKind.RailLabelled
+        // WideShort and, as one rail for the whole split family (ADR 0013), the icon rail of the half-open book
+        // (review round 1, integration). A labelled rail grows with its labels (about 94 dp at font 1.0, more at 2.0)
+        // and would leave the start pane of the 692 dp inner screen too narrow for the list (layouts.md 4.2).
+        else -> NavigationKind.RailIcons
     }
 
 private fun gutterOf(mode: LayoutMode): Dp =
@@ -177,24 +199,6 @@ private fun gutterOf(mode: LayoutMode): Dp =
         LayoutMode.Large, LayoutMode.ExtraLarge -> NbDimens.gutterLarge
         else -> NbDimens.gutterMedium
     }
-
-/** The two-pane rule: `w - railArea - 2 * gutter - paneSpacer >= (listPaneMin + detailPaneMin) * s`; always in Book. */
-private fun twoPanes(
-    inputs: LayoutInputs,
-    mode: LayoutMode,
-    navigation: NavigationKind,
-    gutter: Dp,
-): Boolean {
-    val spacer = if (mode == LayoutMode.Medium) PANE_SPACER_MEDIUM else PANE_SPACER
-    val scale = inputs.fontScale.coerceIn(1f, MAX_PANE_FONT_SCALE)
-    val rail = if (navigation == NavigationKind.None || navigation == NavigationKind.Bar) 0f else NbDimens.railArea.value
-    val fits = inputs.widthDp - rail - 2 * gutter.value - spacer >= (LIST_PANE_MIN + DETAIL_PANE_MIN) * scale
-    return when (mode) {
-        LayoutMode.Book -> true
-        LayoutMode.Medium, LayoutMode.Expanded, LayoutMode.Large, LayoutMode.ExtraLarge -> fits
-        else -> false
-    }
-}
 
 /** The layout in effect (provided by the app scaffold; screenshot tests provide their own). */
 val LocalLayoutSpec =

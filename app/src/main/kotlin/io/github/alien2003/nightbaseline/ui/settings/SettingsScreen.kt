@@ -233,7 +233,7 @@ private fun pageTitle(page: SettingsPage): Int =
         SettingsPage.Privacy -> R.string.setup_privacy_policy
     }
 
-private fun inlineSensitivity(layout: LayoutSpec): Boolean = layout.mode == LayoutMode.Medium || layout.mode == LayoutMode.WideShort
+private fun inlineSensitivity(layout: LayoutSpec): Boolean = layout.mode == LayoutMode.WideShort
 
 /**
  * One page in single-pane form; no rows while nothing is read ([SettingsState.loading], round 8: the page shows its
@@ -322,8 +322,10 @@ private fun TwoPaneSettings(
 ) {
     val direction = LocalLayoutDirection.current
     val start = padding.calculateStartPadding(direction)
-    val fold = layout.verticalFold
-    val listWidth = fold?.let { it.positionDp.dp - start - layout.gutter - NbDimens.hingeClearance } ?: listPaneWidth()
+    // The start pane ends at the split line (the hinge in Book, the fixed proportion otherwise; ADR 0013).
+    val fold = layout.split
+    val listWidth =
+        fold?.let { (it.positionDp - it.occludedDp / 2).dp - start - layout.gutter - NbDimens.hingeClearance } ?: listPaneWidth()
     Row(Modifier.fillMaxSize().padding(start = start)) {
         Column(
             Modifier
@@ -335,7 +337,7 @@ private fun TwoPaneSettings(
         ) {
             SectionList(state, actions)
         }
-        Spacer(Modifier.width(if (fold != null) NbDimens.hingeClearance * 2 else NbDimens.gutterMedium))
+        Spacer(Modifier.width(if (fold != null) NbDimens.hingeClearance * 2 + fold.occludedDp.dp else NbDimens.gutterMedium))
         // The detail pane: a section is an unordered peer of the others (Swap); a sub-page of a section (Licenses
         // under About) is a page deeper in the pane's own stack (Page), with its back gesture (ADR 0011).
         val section = state.page.section ?: state.section
@@ -638,7 +640,8 @@ private fun <T : Any> ConfirmDialog(
     onCancel: () -> Unit,
     dialog: @Composable ModalScope.(value: T, modifier: Modifier) -> Unit,
 ) {
-    val bookFold = layout.verticalFold?.takeIf { layout.mode == LayoutMode.Book }
+    // In every split layout the dialog sits in the end pane (ADR 0013), never across the split line or a hinge.
+    val bookFold = layout.split
     val tabletopFold = layout.horizontalFold?.takeIf { layout.mode == LayoutMode.Tabletop }
     val docked = bookFold == null && tabletopFold == null && layout.widthDp < ShellDimens.DIALOG_DOCK_MAX_WIDTH
     val placement =

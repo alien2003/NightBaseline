@@ -67,6 +67,7 @@ import io.github.alien2003.nightbaseline.ui.interaction.nbVerticalScroll
 import io.github.alien2003.nightbaseline.ui.interaction.rememberNbScrollState
 import io.github.alien2003.nightbaseline.ui.layout.LayoutMode
 import io.github.alien2003.nightbaseline.ui.layout.LayoutSpec
+import io.github.alien2003.nightbaseline.ui.layout.splitLineOf
 import io.github.alien2003.nightbaseline.ui.metric.MetricDetailActions
 import io.github.alien2003.nightbaseline.ui.metric.MetricDetailPane
 import io.github.alien2003.nightbaseline.ui.metric.MetricDetailState
@@ -448,24 +449,12 @@ private fun TwoPaneHome(
     scroll: ScrollState,
 ) {
     val direction = LocalLayoutDirection.current
-    val fold = layout.verticalFold
+    // The split line (ADR 0013): the hinge in Book, the fixed proportion otherwise; 12 dp clear of it on each side.
+    val split = layout.split ?: splitLineOf(layout.widthDp, layout.gutter)
     val start = padding.calculateStartPadding(direction)
     val end = padding.calculateEndPadding(direction)
     val bottom = padding.calculateBottomPadding() + NbSpace.s5
-    val available = layout.widthDp.dp - start - end - layout.gutter * 2
-    val supporting =
-        fold == null &&
-            (layout.mode == LayoutMode.Large || layout.mode == LayoutMode.ExtraLarge) &&
-            available - LIST_PANE_LARGE - SUPPORTING_PANE - PANE_SPACER * 2 >= DETAIL_PANE_MIN
-    // Book: split exactly at the fold, 12 dp clear of the hinge on each side; otherwise a 320-400 dp list pane.
-    val listWidth =
-        when {
-            fold != null -> (fold.positionDp - fold.occludedDp / 2).dp - start - layout.gutter - NbDimens.hingeClearance
-            supporting -> LIST_PANE_LARGE
-            else -> LIST_PANE_MAX
-        }
-    val spacer = if (fold != null) fold.occludedDp.dp + NbDimens.hingeClearance * 2 else PANE_SPACER
-    val endGutter = if (fold != null) NbSpace.s5 else layout.gutter
+    val listWidth = (split.positionDp - split.occludedDp / 2).dp - start - layout.gutter - NbDimens.hingeClearance
     Row(
         Modifier
             .fillMaxSize()
@@ -482,33 +471,19 @@ private fun TwoPaneHome(
         ) {
             HomeBlocks(state, actions, 1, NbDimens.textMax, selected = state.detailMetric, stripTargets = false)
         }
-        Spacer(Modifier.width(spacer))
+        Spacer(Modifier.width(split.occludedDp.dp + NbDimens.hingeClearance * 2))
         Column(
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
                 .nbVerticalScroll(rememberPaneScrollState(), id = "home-3")
-                .padding(end = if (supporting) 0.dp else endGutter)
+                .padding(end = if (split.separating) NbSpace.s5 else layout.gutter)
                 .belowTopBar(barHeight, bottom),
             verticalArrangement = Arrangement.spacedBy(NbDimens.cardGap),
         ) {
             // Another metric in the detail pane is an unordered peer of the shown one: the Swap kind (ADR 0011).
             NbSwitcher(state, key = { it.detailMetric ?: Unit }, id = "home-detail") { shown ->
                 Column(verticalArrangement = Arrangement.spacedBy(NbDimens.cardGap)) { DetailPaneContent(shown, actions, layout) }
-            }
-        }
-        if (supporting) {
-            Spacer(Modifier.width(PANE_SPACER))
-            Column(
-                Modifier
-                    .width(SUPPORTING_PANE)
-                    .fillMaxHeight()
-                    .nbVerticalScroll(rememberPaneScrollState(), id = "home-4")
-                    .padding(end = layout.gutter)
-                    .belowTopBar(barHeight, bottom),
-                verticalArrangement = Arrangement.spacedBy(NbSpace.s3),
-            ) {
-                RecentNightsPane(state.recent.takeLast(STRIP_WIDE), actions.onNight)
             }
         }
     }
@@ -759,9 +734,5 @@ private const val LOADING_TILES = 4
 
 /** 14 night targets of 48 dp plus the strip card's 12 dp side padding. */
 private val STRIP_WIDE_MIN = NbDimens.targetMin * STRIP_WIDE + NbSpace.s3 * 2
-private val LIST_PANE_MAX = 400.dp
-private val LIST_PANE_LARGE = 360.dp
-private val DETAIL_PANE_MIN = 360.dp
-private val SUPPORTING_PANE = 320.dp
 private val PANE_SPACER = 24.dp
 private val WIDE_SHORT_START = 360.dp

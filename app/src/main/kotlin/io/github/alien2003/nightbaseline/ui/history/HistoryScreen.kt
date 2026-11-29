@@ -204,12 +204,13 @@ private data class HistoryArrangement(
         fun of(layout: LayoutSpec): HistoryArrangement {
             val mode = layout.mode
             val twoPanes = layout.twoPanes || mode == LayoutMode.WideShort
-            val rail = if (layout.navigation in RAILS) NbDimens.railArea.value else 0f
-            val fold = layout.verticalFold
-            // A book half narrower than the calendar pane (346 dp at 520 dpi) gets the compact gutter (layouts.md 3.3).
-            val bookPane = fold?.let { it.positionDp - it.occludedDp / 2 - rail - NbDimens.hingeClearance.value }
+            val rail = if (layout.navigation == NavigationKind.RailIcons) NbDimens.railArea.value else 0f
+            // The start pane ends at the split line (the hinge or the fixed proportion, ADR 0013); one narrower than
+            // the calendar pane (346 dp at 520 dpi) gets the compact gutter (layouts.md 3.3).
+            val split = layout.split
+            val bookPane = split?.let { it.positionDp - it.occludedDp / 2 - rail - NbDimens.hingeClearance.value }
             val listGutter = if (bookPane != null && bookPane < CALENDAR_PANE) NbDimens.gutterCompact else layout.gutter
-            val listWidth = listWidth(mode, bookPane, listGutter)
+            val listWidth = listWidth(bookPane, listGutter)
             return HistoryArrangement(
                 mode = mode,
                 twoPanes = twoPanes,
@@ -223,20 +224,13 @@ private data class HistoryArrangement(
             )
         }
 
+        /** The start pane up to the split line, or the calendar pane beside the night (WideShort). */
         private fun listWidth(
-            mode: LayoutMode,
             bookPane: Float?,
             gutter: Dp,
-        ): Dp =
-            when {
-                bookPane != null -> (bookPane - gutter.value).dp
-                mode == LayoutMode.Large || mode == LayoutMode.ExtraLarge -> LIST_PANE_MAX.dp
-                else -> CALENDAR_PANE.dp
-            }
+        ): Dp = bookPane?.let { (it - gutter.value).dp } ?: CALENDAR_PANE.dp
 
-        private val RAILS = setOf(NavigationKind.Rail, NavigationKind.RailIcons, NavigationKind.RailLabelled)
         private const val CALENDAR_PANE = 360f
-        private const val LIST_PANE_MAX = 400f
         private const val MEDIUM_W = 600f
     }
 }
@@ -507,7 +501,7 @@ private fun TwoPaneHistory(
     val arrangement = content.arrangement
     val start = padding.calculateLeftPadding(LayoutDirection.Ltr)
     val bottom = padding.calculateBottomPadding() + NbSpace.s5
-    val fold = layout.verticalFold
+    val fold = layout.split
     // Two panes have no large title: the bar keeps one height, so both panes simply start below it.
     Row(Modifier.fillMaxSize().padding(start = start, top = barHeight)) {
         HistoryList(
@@ -516,7 +510,7 @@ private fun TwoPaneHistory(
             PaddingValues(start = arrangement.listGutter, top = NbSpace.s3, bottom = bottom),
             Modifier.width(arrangement.listWidth + arrangement.listGutter).fillMaxHeight(),
         )
-        // On a separating fold the gap is the hinge plus 12 dp on each side; otherwise the pane spacer.
+        // At the split line the gap is the hinge (if any) plus 12 dp on each side; otherwise (WideShort) the pane spacer.
         Spacer(Modifier.width(if (fold != null) NbDimens.hingeClearance * 2 + fold.occludedDp.dp else PANE_SPACER))
         Column(
             Modifier

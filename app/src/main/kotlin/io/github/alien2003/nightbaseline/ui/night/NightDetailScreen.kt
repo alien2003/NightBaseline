@@ -117,9 +117,7 @@ fun NightDetailScreen(
         largeTitle = false,
         onBack = actions.onBack,
         column =
-            if (layout.mode == LayoutMode.Book &&
-                layout.verticalFold != null
-            ) {
+            if (layout.split != null) {
                 TitleColumn.atStart(layout.gutter)
             } else {
                 tileTitleColumn(layout.gutter)
@@ -144,7 +142,7 @@ fun NightDetailScreen(
                 )
             }
 
-            layout.mode == LayoutMode.Book && layout.verticalFold != null -> {
+            layout.split != null -> {
                 BookNight(
                     state,
                     layout,
@@ -329,7 +327,10 @@ private fun SinglePaneNight(
     }
 }
 
-/** Book: the night block on the start side of the fold, the measurements on the end side, 12 dp clear of the hinge. */
+/**
+ * Every split layout (ADR 0013): the night block on the start side of the split line (the hinge in Book), the
+ * measurements on the end side, 12 dp clear of it.
+ */
 @Composable
 private fun BookNight(
     state: NightDetailState,
@@ -339,7 +340,7 @@ private fun BookNight(
     actions: NightDetailActions,
     scroll: ScrollState,
 ) {
-    val fold = layout.verticalFold ?: return
+    val fold = layout.split ?: return
     val direction = LocalLayoutDirection.current
     val start = padding.calculateStartPadding(direction)
     val top = topInset(barHeight)
@@ -363,7 +364,7 @@ private fun BookNight(
                 .weight(1f)
                 .fillMaxHeight()
                 .nbVerticalScroll(scroll, id = "night-3")
-                .padding(end = NbSpace.s5, top = top, bottom = bottom),
+                .padding(end = if (fold.separating) NbSpace.s5 else layout.gutter, top = top, bottom = bottom),
             verticalArrangement = Arrangement.spacedBy(NbDimens.cardGap),
         ) {
             if (state.hasTiles) NightBlocks(state, actions, 1, NbDimens.textMax, night = false)

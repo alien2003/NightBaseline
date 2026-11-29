@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -539,43 +540,88 @@ fun StatsRow(
     val compared = series.points.filter { it.state.compared }
     val inside = compared.count { !it.state.moved }
     val range = series.points.lastOrNull { it.range != null }?.range
-    Column(
-        modifier
-            .fillMaxWidth()
-            .widthIn(max = NbDimens.textMax)
-            .solidCard(NbShapes.l),
-    ) {
-        ReadoutRow(
-            label = text.string(R.string.stats_label_inside),
-            value = text.plural(R.plurals.stats_value_inside, compared.size, text.int(inside), text.int(compared.size)),
-            description = text.plural(R.plurals.stats_inside, compared.size, text.int(inside), text.int(compared.size)),
-        )
-        range?.let {
-            ReadoutDivider()
-            ReadoutRow(
-                label = text.string(R.string.stats_label_range),
-                value = text.rangeValue(series.metric, it, decimals),
-                description = text.usualRange(series.metric, it, decimals),
+    // (label, value, description) of each row.
+    val rows =
+        buildList {
+            add(
+                Triple(
+                    text.string(R.string.stats_label_inside),
+                    text.plural(R.plurals.stats_value_inside, compared.size, text.int(inside), text.int(compared.size)),
+                    text.plural(R.plurals.stats_inside, compared.size, text.int(inside), text.int(compared.size)),
+                ),
             )
-            val median = text.rangeEnd(series.metric, it.median, decimals)
-            ReadoutDivider()
-            ReadoutRow(
-                label = text.string(R.string.stats_label_median),
-                value = median,
-                description = text.string(R.string.stats_median, median),
-            )
+            range?.let {
+                add(
+                    Triple(
+                        text.string(R.string.stats_label_range),
+                        text.rangeValue(series.metric, it, decimals),
+                        text.usualRange(series.metric, it, decimals),
+                    ),
+                )
+                val median = text.rangeEnd(series.metric, it.median, decimals)
+                add(Triple(text.string(R.string.stats_label_median), median, text.string(R.string.stats_median, median)))
+            }
+        }
+    val measurer = rememberTextMeasurer()
+    val labelStyle = NbTheme.dataType.summary
+    val valueStyle = NbTheme.dataType.readoutValue
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier.fillMaxWidth().widthIn(max = NbDimens.textMax)) {
+        // Side by side while every word fits its share of the row; otherwise (a narrow pane at large font) each row
+        // stacks its label above its value, so no word is ever broken inside ("breaths/mi n").
+        val inner = with(density) { (maxWidth - NbDimens.cardPadding * 2 - NbSpace.s4).toPx() }
+        val labelShare = inner * LABEL_SHARE / (LABEL_SHARE + 1f)
+        val valueShare = inner - labelShare
+        val stacked =
+            rows.any { (label, value, _) ->
+                longestWord(measurer, label, labelStyle) > labelShare || longestWord(measurer, value, valueStyle) > valueShare
+            }
+        Column(Modifier.fillMaxWidth().solidCard(NbShapes.l)) {
+            rows.forEachIndexed { i, (label, value, description) ->
+                if (i > 0) ReadoutDivider()
+                ReadoutRow(label, value, description, stacked)
+            }
         }
     }
 }
 
-/** One readout row: grey label at the start, value at the end; both wrap inside their share at large font. */
+/** Width in px of the widest word of [text] in [style]. */
+private fun longestWord(
+    measurer: TextMeasurer,
+    text: String,
+    style: TextStyle,
+): Int =
+    text
+        .split(' ', '\u00A0', '\u202F')
+        .filter { it.isNotEmpty() }
+        .maxOfOrNull { measurer.measure(it, style, maxLines = 1).size.width } ?: 0
+
+/**
+ * One readout row: grey label at the start, value at the end; both wrap inside their share at large font. [stacked]
+ * puts the value below the label, both at the start (a row too narrow for the longest word of either).
+ */
 @Composable
 private fun ReadoutRow(
     label: String,
     value: String,
     description: String,
+    stacked: Boolean = false,
 ) {
     val colors = NbTheme.colors
+    if (stacked) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .sizeIn(minHeight = NbDataDimens.readoutRow)
+                .clearAndSetSemantics { contentDescription = description }
+                .padding(horizontal = NbDimens.cardPadding, vertical = NbSpace.s4 - NbSpace.s1),
+            verticalArrangement = Arrangement.spacedBy(NbSpace.s1),
+        ) {
+            NbText(label, style = NbTheme.dataType.summary, color = colors.textSecondary)
+            NbText(value, style = NbTheme.dataType.readoutValue, color = colors.textPrimary)
+        }
+        return
+    }
     Row(
         Modifier
             .fillMaxWidth()

@@ -165,8 +165,9 @@ private fun TwoPaneLearning(
 ) {
     val direction = LocalLayoutDirection.current
     val start = padding.calculateStartPadding(direction)
-    val fold = layout.verticalFold
-    val listWidth = fold?.let { it.positionDp.dp - start - layout.gutter - NbDimens.hingeClearance } ?: 400.dp
+    // The start pane ends at the split line (the hinge in Book, the fixed proportion otherwise; ADR 0013).
+    val fold = layout.split
+    val listWidth = fold?.let { (it.positionDp - it.occludedDp / 2).dp - start - layout.gutter - NbDimens.hingeClearance } ?: 400.dp
     val vertical = Modifier.padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())
     Row(Modifier.fillMaxSize().padding(start = start)) {
         Column(
@@ -184,7 +185,7 @@ private fun TwoPaneLearning(
             Strip(state, actions, individualTargets = listWidth >= NbDimens.targetMin * 7 + NbDimens.cardPadding * 2)
             DisclaimerFooter(onAbout = actions.onAbout)
         }
-        Spacer(Modifier.width(if (fold != null) NbDimens.hingeClearance * 2 else NbDimens.gutterMedium))
+        Spacer(Modifier.width(if (fold != null) NbDimens.hingeClearance * 2 + fold.occludedDp.dp else NbDimens.gutterMedium))
         BoxWithConstraints(
             Modifier
                 .weight(1f)

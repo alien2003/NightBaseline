@@ -34,7 +34,6 @@ import io.github.alien2003.nightbaseline.ui.components.NbIconButton
 import io.github.alien2003.nightbaseline.ui.components.NbIcons
 import io.github.alien2003.nightbaseline.ui.components.NbText
 import io.github.alien2003.nightbaseline.ui.components.NightGlyphBadge
-import io.github.alien2003.nightbaseline.ui.components.NightRow
 import io.github.alien2003.nightbaseline.ui.components.PeriodSelector
 import io.github.alien2003.nightbaseline.ui.components.PrimaryButton
 import io.github.alien2003.nightbaseline.ui.components.RangeBand
@@ -60,20 +59,6 @@ import io.github.alien2003.nightbaseline.ui.theme.NbShapes
 import io.github.alien2003.nightbaseline.ui.theme.NbSpace
 import io.github.alien2003.nightbaseline.ui.theme.NbTheme
 import io.github.alien2003.nightbaseline.ui.theme.dataType
-import java.time.LocalDate
-
-/**
- * The supporting pane of Large and ExtraLarge Home (`layouts.md` 5.1): "Recent nights", the last 14 nights newest
- * first as History rows; a row opens that night.
- */
-@Composable
-internal fun RecentNightsPane(
-    nights: List<NightUi>,
-    onNight: (LocalDate) -> Unit,
-) {
-    BlockHeading(stringResource(R.string.home_recent_nights))
-    nights.asReversed().forEach { night -> NightRow(night, onClick = { onNight(night.wakeDate) }) }
-}
 
 /**
  * Glance Home (`layouts.md` 5.1, flip cover screens and tiny windows): the night label with "More" at its end, the

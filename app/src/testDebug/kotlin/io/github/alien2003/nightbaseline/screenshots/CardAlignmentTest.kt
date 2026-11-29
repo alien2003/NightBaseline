@@ -33,7 +33,6 @@ import io.github.alien2003.nightbaseline.ui.home.HomeSamples
 import io.github.alien2003.nightbaseline.ui.home.HomeScreen
 import io.github.alien2003.nightbaseline.ui.layout.FoldInfo
 import io.github.alien2003.nightbaseline.ui.layout.LayoutInputs
-import io.github.alien2003.nightbaseline.ui.layout.LayoutMode
 import io.github.alien2003.nightbaseline.ui.layout.LayoutSpec
 import io.github.alien2003.nightbaseline.ui.layout.resolveLayout
 import io.github.alien2003.nightbaseline.ui.learning.LearningSamples
@@ -205,7 +204,7 @@ class CardAlignmentTest(
                 .filter { it.width > 1f && it.height > 1f }
         // Cards drawn inside another card (a summary inside a preview card, ...) are not part of the column.
         val cards = all.filter { inner -> all.none { outer -> outer != inner && outer.encloses(inner) } }
-        val strict = layout.mode == LayoutMode.Book
+        val strict = layout.split != null
         return columns(cards).mapNotNull { column ->
             val start = column.minOf { it.left }
             val end = column.maxOf { it.right }

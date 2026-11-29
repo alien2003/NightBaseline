@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -79,11 +80,13 @@ import io.github.alien2003.nightbaseline.ui.layout.LayoutMode
 import io.github.alien2003.nightbaseline.ui.layout.LayoutSpec
 import io.github.alien2003.nightbaseline.ui.material.ShellMaterial
 import io.github.alien2003.nightbaseline.ui.material.shellSurface
+import io.github.alien2003.nightbaseline.ui.model.ChartPeriod
 import io.github.alien2003.nightbaseline.ui.model.MetricState
 import io.github.alien2003.nightbaseline.ui.model.rememberUiText
 import io.github.alien2003.nightbaseline.ui.shell.AppScaffold
 import io.github.alien2003.nightbaseline.ui.shell.CountComposition
 import io.github.alien2003.nightbaseline.ui.shell.countMeasure
+import io.github.alien2003.nightbaseline.ui.theme.NbDataDimens
 import io.github.alien2003.nightbaseline.ui.theme.NbDimens
 import io.github.alien2003.nightbaseline.ui.theme.NbShapes
 import io.github.alien2003.nightbaseline.ui.theme.NbSpace
@@ -99,13 +102,12 @@ const val METRIC_TOP_BAR_TAG: String = "metric_top_bar"
  * Metric detail (`screens.md` 7.3, `layouts.md` 5.2): how one measurement behaves over time, where its usual range
  * comes from and what moving outside it means. Stateless: [state] in, intents out through [actions].
  *
- * Layout per [layout] mode: Compact and CompactShort a single column; Medium, Expanded, Large and ExtraLarge (when
- * the screen stands alone) the header beside the stats, the chart across the content width (max 840 dp) and the
- * summary beside the explainer cards; WideShort the chart at the start and a scrolling column at the end; Tabletop
- * the chart (view only) above the fold and every control and explanation below it; Book the header, period and chart
- * in the start pane and the explanations in the end pane; Glance a header line, the 7-night glyph row and the text
- * summary. The range explainer opens as a glass sheet (Compact, CompactShort, Tabletop lower half, Glance) or a glass
- * dialog (Medium and up; Book: in the end pane).
+ * Layout per [layout] mode: Compact and CompactShort a single column; WideShort the chart at the start and a
+ * scrolling column at the end; Tabletop the chart (view only) above the fold and every control and explanation below
+ * it; every split layout (Book, Medium, Expanded, Large, ExtraLarge; ADR 0013) the header, period and chart in the
+ * start pane and the explanations in the end pane, split at the split line; Glance a header line, the 7-night glyph
+ * row and the text summary. The range explainer opens as a glass sheet (Compact, CompactShort, Tabletop lower half,
+ * Glance) or a glass dialog (WideShort; in the end pane in the split layouts).
  *
  * @param scroll the main scrolling column (the end pane in Book, the lower half in Tabletop).
  */
@@ -159,13 +161,13 @@ fun MetricDetailScreen(
         val swap = rememberNbSwap(state.loading, key = { it }, id = "metric-content")
         val shown = if (swap.shown && !state.loading) state.copy(loading = true) else state
         Box(Modifier.fillMaxSize().nbSwapLayer(swap)) {
+            // Every split layout (Book, Medium and up; ADR 0013) is the book arrangement, split at its split line.
             when (layout.mode) {
                 LayoutMode.Glance -> GlanceDetail(shown, actions, padding, scroll)
                 LayoutMode.Tabletop -> TabletopDetail(shown, layout, actions, padding, scroll)
-                LayoutMode.Book -> BookDetail(shown, layout, actions, padding, top, scroll)
                 LayoutMode.WideShort -> WideShortDetail(shown, layout, actions, padding, top, scroll)
                 LayoutMode.Compact, LayoutMode.CompactShort -> SingleColumn(shown, layout, actions, padding, top, scroll)
-                else -> WideColumn(shown, layout, actions, padding, top, scroll)
+                else -> BookDetail(shown, layout, actions, padding, top, scroll)
             }
         }
     }
@@ -173,9 +175,9 @@ fun MetricDetailScreen(
 
 /** The card column the title row starts at (review round 4 container rule). */
 private fun titleColumn(layout: LayoutSpec): TitleColumn =
-    when (layout.mode) {
-        LayoutMode.Book, LayoutMode.WideShort -> TitleColumn.atStart(layout.gutter)
-        LayoutMode.Compact, LayoutMode.CompactShort -> TitleColumn.centred(layout.gutter, NbDimens.textMax)
+    when {
+        layout.split != null || layout.mode == LayoutMode.WideShort -> TitleColumn.atStart(layout.gutter)
+        layout.mode in setOf(LayoutMode.Compact, LayoutMode.CompactShort) -> TitleColumn.centred(layout.gutter, NbDimens.textMax)
         else -> TitleColumn.centred(layout.gutter, NbDimens.chartMax)
     }
 
@@ -299,36 +301,23 @@ fun MetricDetailPane(
     }
 }
 
+/** Whether the period selector's three labels fit on one line each in [width] (the selector's own paddings). */
+@Composable
+private fun periodFits(width: Dp): Boolean {
+    val text = rememberUiText()
+    val measurer = rememberTextMeasurer()
+    val style = NbTheme.dataType.segment
+    val density = LocalDensity.current
+    val widest =
+        ChartPeriod.entries.maxOf { p ->
+            measurer.measure(text.plural(R.plurals.period_nights, p.nights, text.int(p.nights)), style, maxLines = 1).size.width
+        }
+    val segment = with(density) { widest.toDp() } + NbSpace.s3 * 2
+    return width >= segment * ChartPeriod.entries.size + NbDataDimens.periodInset * 2
+}
+
 /** From this pane width Metric detail uses the Medium arrangement (`layouts.md` 5.2). */
 val WIDE_PANE: Dp = 640.dp
-
-/** Medium and up (standalone): header beside stats, full-width chart, summary beside the explainer cards. */
-@Composable
-private fun WideColumn(
-    state: MetricDetailState,
-    layout: LayoutSpec,
-    actions: MetricDetailActions,
-    padding: PaddingValues,
-    top: Dp,
-    scroll: ScrollState,
-) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .nbVerticalScroll(scroll, id = "metric-2")
-            .padding(padding)
-            .padding(horizontal = layout.gutter)
-            .padding(top = top, bottom = NbSpace.s5),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Column(
-            Modifier.widthIn(max = NbDimens.chartMax).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(NbDimens.groupGap),
-        ) {
-            WideColumnBlocks(state, actions, chartHeight(layout))
-        }
-    }
-}
 
 @Composable
 private fun ColumnScope.WideColumnBlocks(
@@ -551,8 +540,9 @@ private fun SelectedNightLine(state: MetricDetailState) {
 }
 
 /**
- * Book (`layouts.md` 5.2, opened on its own): header, period and chart in the start pane, everything that explains in
- * the end pane; the panes split exactly at the fold with 12 dp clearance on each side.
+ * Every split layout (`layouts.md` 5.2, ADR 0013; opened on its own): header, period and chart in the start pane,
+ * everything that explains in the end pane; the panes split at the split line (exactly at the fold in Book) with
+ * 12 dp clearance on each side.
  */
 @Composable
 private fun BookDetail(
@@ -565,10 +555,13 @@ private fun BookDetail(
 ) {
     val direction = LocalLayoutDirection.current
     val start = padding.calculateStartPadding(direction)
-    val fold = layout.verticalFold
+    val fold = layout.split
     val foldX = (fold?.positionDp ?: (layout.widthDp / 2)).dp
     val hinge = (fold?.occludedDp ?: 0f).dp
     val startWidth = foldX - hinge / 2 - NbDimens.hingeClearance - start
+    // A start pane too narrow for the three period labels on one line (the 692 dp inner screen at large font) shows
+    // the period selector at the top of the end pane instead, so no label breaks inside a word.
+    val periodAtStart = periodFits(startWidth - layout.gutter)
     Row(Modifier.fillMaxSize().padding(start = start)) {
         Column(
             Modifier
@@ -584,7 +577,7 @@ private fun BookDetail(
             }
             HeaderCard(state, actions)
             NoticeCard(state, actions)
-            Period(state, actions, Modifier.fillMaxWidth(), fill = true)
+            if (periodAtStart) Period(state, actions, Modifier.fillMaxWidth(), fill = true)
             ChartBlock(state, actions, chartHeight(layout), showSummary = false)
         }
         Spacer(Modifier.width(hinge + NbDimens.hingeClearance * 2))
@@ -598,6 +591,7 @@ private fun BookDetail(
             verticalArrangement = Arrangement.spacedBy(NbDimens.cardGap),
         ) {
             if (state.loading) return@Column
+            if (!periodAtStart) Period(state, actions, Modifier.fillMaxWidth(), fill = true)
             SummaryText(state)
             StatsBlock(state)
             ComputedCard(state)
@@ -783,7 +777,7 @@ fun ModalScope.InfoPanel(
             body(Modifier.weight(1f, fill = false), PaddingValues(horizontal = ShellDimens.toolbarMargin))
         }
     } else {
-        val fold = layout.verticalFold
+        val fold = layout.split
         val startPad = fold?.let { (it.positionDp + it.occludedDp / 2).dp + NbDimens.hingeClearance } ?: 0.dp
         Box(Modifier.fillMaxSize().padding(start = startPad).padding(NbSpace.s7), contentAlignment = Alignment.Center) {
             InfoDialog(title, maxHeight, body)

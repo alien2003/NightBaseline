@@ -4,8 +4,6 @@
   pre-formatted arguments, the same %n$s in values-ru/strings_home.xml, calm wording).
 -->
 <resources>
-    <!-- Large / ExtraLarge Home: the supporting pane with the last 14 nights (layouts.md 5.1). -->
-    <string name="home_recent_nights">Recent nights</string>
     <!-- Night detail: heading above the metric tiles. -->
     <string name="night_measurements">Measurements</string>
     <!-- Night detail: how many nights the usual ranges of this night use ({w}). -->
