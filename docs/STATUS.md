@@ -32,6 +32,14 @@ Live project state. A new session starts here. Updated after every step. Last fu
   split width, theme, rotation; frames: scroll 0.71 % janky, tab switch 3.6 %.
 
 ## In progress
+- Round 10 of ADR 0011 (2026-11-29, branch `wip/settings-gpu` on 0.1.4): the back gesture from Settings sub-pages cost
+  about twice the render-thread and GPU time of Night's on the phone (frame p50 8.7 vs 5.9 ms, 68 vs 19 of 120 frames
+  over budget). Diagnosed in CI (`GestureDrawCostTest`, hardware RenderNode draws): in every page motion the glass bar
+  of the moving page re-recorded its Haze blur every frame (pages themselves only change layer properties). Fixed in
+  the framework: `Modifier.nbFrozenWhileMoving` + `LocalNbLayerMotion` (stack hosts) keep the glass of a moving page
+  as recorded in the motion's first frame; nothing changes at rest. Why Settings was dearer than Night is a
+  HYPOTHESIS (the blur replaying the text-heavy list under the bar, round 9's glyph and mask uploads). **Needs the
+  owner's phone re-measure** (same 5-gesture framestats on Sensitivity, About and Night).
 - ADR 0013 (2026-11-29, branch `wip/foldable-layout` on 0.1.3): one split layout family for the half-open book, the
   open inner screen and tablets (owner: "open and half-open should be the same, like half-open"). Book, Medium,
   Expanded, Large and ExtraLarge all show the half-open two-pane arrangement with the icon rail; the split line is the

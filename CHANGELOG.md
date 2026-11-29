@@ -10,6 +10,13 @@ section are absolute ([docs/development.md](docs/development.md#releases)).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Going back from a Settings page is smoother.** While a page slides away or back, the frosted glass of its bars is
+  no longer blurred again in every frame: the page moves as one piece, so the blur from the first frame is kept until
+  it comes to rest. This makes every back gesture, push and pop lighter, most of all the back gesture from
+  Sensitivity and About, which used to lag slightly. The look does not change.
+
 ## [0.1.4] - 2026-11-29
 
 Large-screen update: one two-pane layout for the half-open and the fully open foldable and for tablets.

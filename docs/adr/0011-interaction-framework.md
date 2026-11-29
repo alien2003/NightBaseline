@@ -673,6 +673,42 @@ cost repeats on every About pop that follows a scroll of the list, not only the 
 Sensitivity pages' text evicts the list's glyphs and masks from Skia's atlases; a fix would keep the list's draws
 cheaper (fewer path-drawn shapes) rather than warm them.]
 
+### Round 10 (2026-11-29): the glass of a moving page
+
+Measured on the owner's phone (0.1.4, 120 Hz, `dumpsys gfxinfo framestats`, last 120 frames of 5 back gestures): from
+Sensitivity and About the gesture's frames take 8.6 to 8.7 ms at the median with 68 to 69 of 120 over the 8.3 ms
+budget, against 5.9 ms and 19 of 120 from a Night page; GPU 4 against 2 ms at the median, issue-draw-commands 4 to 6
+against 1 to 4 ms, the UI thread 1 to 1.5 ms in both. So the cost is in the render thread and the GPU, not in
+composition or layout (which `SettingsGestureCostTest` already holds at zero).
+
+**Diagnosis.** A test (`GestureDrawCostTest`, Robolectric native graphics) records the window into a hardware
+`RenderNode` after every frame, so only invalidated layers record their content again, and counts the recordings of
+the page sources and of the shell glass (`Modifier.countDraw`, inert without a test sink). In every back gesture
+(Settings Sensitivity and About, Night from Home and from History, light and dark) the pages themselves record nothing
+(they only change layer properties), but the glass bar of the moving page below records its Haze blur again in every
+move frame (one recording per frame, two on About in the dark theme): Haze follows the position of its effect and its
+source on screen, and a page that moves as a whole changes both. Each recording renders the blur again on the GPU and
+replays the page content under the bar into it. The Compose-level count is the same for Settings and Night; what makes
+Settings dearer on the phone is not visible here. [HYPOTHESIS: the blur replays the Settings list (many text rows and
+rounded cards under the bar) at the blur's input scale in every frame, which is the glyph and path-mask preparation and
+the about 80 texture uploads per frame that round 9 traced in the Settings gesture (AtlasTextOp, CircularRRectOp
+`onPrepare`); Home under a Night page has less of that under its bar.]
+
+**Fix (framework).** Every layer of a stack host gets an `NbLayerMotion` (`LocalNbLayerMotion`, nested: a layer moves
+when its own host or a host around it moves it; derived state, so a draw that reads it is invalidated only when it
+flips, not with every frame of p). `Modifier.nbFrozenWhileMoving` (ui/interaction) draws its element directly at rest
+and, while the layer moves, into a `GraphicsLayer` recorded once in the motion's first frame, which every later frame
+of the motion draws as it is: the Haze node is not drawn again, so nothing it holds is recorded again. The page moves
+as one piece, so that recording is exactly what each later frame would draw (the ColorOS look of the gesture is
+unchanged); a size change or a change of the surface's style (the top bar's strength) records it again. The shell
+surfaces (`shellSurface`: bar, rail, top bar, sheet, dialog) wrap their blur in it. At rest nothing is added, so the
+screenshots at rest are unchanged. Only stack hosts freeze: in a section change the bar and the rail stay fixed while
+the sections slide under them (`nbFixedInSection`), so their backdrop really changes in every frame and is blurred
+live. Known trade-off: the bar's press glow on a page that is still settling (after the
+release of a pop) shows once the page is at rest. Test: `GestureDrawCostTest` asserts that from the second move frame
+on no glass surface records (fails without the fix: `draw:glass-Bar=1` in every frame of all four gestures).
+[HYPOTHESIS until measured on the phone: the Settings gesture's frames drop to the Night gesture's cost or below.]
+
 ### Enforcement
 
 - Navigation: `NavMachineTest` (reducer properties over random event sequences), `NavFramesTest` (frames of the open
