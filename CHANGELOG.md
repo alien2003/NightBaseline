@@ -10,9 +10,9 @@ section are absolute ([docs/development.md](docs/development.md#releases)).
 
 ## [Unreleased]
 
-## [0.1.4-beta.1] - 2026-11-29
+## [0.1.4] - 2026-11-29
 
-Pre-release for testing: one two-pane layout for the half-open and the fully open foldable and for tablets.
+Large-screen update: one two-pane layout for the half-open and the fully open foldable and for tablets.
 
 ### Changed
 
@@ -31,6 +31,11 @@ Pre-release for testing: one two-pane layout for the half-open and the fully ope
 - **No more words broken in the middle in narrow panes.** On the half-open foldable at large text sizes, the
   "This period" values ("breaths/min") and the 7 / 30 / 90 nights selector no longer split a word across lines: the
   values move below their labels, and the selector moves to the wider pane when it does not fit.
+
+### Known issues
+
+- Going back from a Settings page (Sensitivity, About) can still feel slightly heavier than from a night.
+- During a back swipe the page edge can trail the finger by a few pixels.
 
 ## [0.1.3] - 2026-11-29
 
@@ -317,8 +322,8 @@ a medical device.
 - Release APKs are signed with one release key; certificate SHA-256
   `26:EC:1D:EC:35:93:AD:CE:D2:68:BB:64:1E:CB:74:7B:2E:8B:15:42:D5:66:24:78:20:2F:E0:C6:B1:F4:D3:77`.
 
-[Unreleased]: https://github.com/alien2003/NightBaseline/compare/v0.1.4-beta.1...HEAD
-[0.1.4-beta.1]: https://github.com/alien2003/NightBaseline/compare/v0.1.3...v0.1.4-beta.1
+[Unreleased]: https://github.com/alien2003/NightBaseline/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/alien2003/NightBaseline/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/alien2003/NightBaseline/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/alien2003/NightBaseline/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/alien2003/NightBaseline/compare/v0.1.0...v0.1.1
