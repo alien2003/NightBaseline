@@ -3,6 +3,7 @@ package io.github.alien2003.nightbaseline.ui.shell
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.layout
 
 /**
@@ -39,5 +40,19 @@ fun Modifier.countMeasure(name: String): Modifier {
         PerfProbe.hit(hit)
         val placeable = measurable.measure(constraints)
         layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+}
+
+/**
+ * Counts every recording of the element's draw under [name] (`"draw:" + name`): it runs only when the layer that holds
+ * the element records its content again, not when a layer above it only moves (layer properties). Nothing is added
+ * unless a test installed a [PerfProbe.sink] before the element was composed.
+ */
+fun Modifier.countDraw(name: String): Modifier {
+    if (PerfProbe.sink == null) return this
+    val hit = "draw:$name"
+    return drawWithContent {
+        PerfProbe.hit(hit)
+        drawContent()
     }
 }

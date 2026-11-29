@@ -131,7 +131,13 @@ fun AppScaffold(
                     )
                 }
             }
-            Box(Modifier.fillMaxSize().hazeSource(hazeState)) { content(padding) }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .countDraw("page-source")
+                    .hazeSource(hazeState)
+                    .countDraw("page-content"),
+            ) { content(padding) }
             topBar(padding)
             // 3-button navigation: the system icons get a backing of the window background, fading in above the bar
             // (`coloros-conformance.md` D1). Gesture navigation keeps the transparent edge under the floating bar.
