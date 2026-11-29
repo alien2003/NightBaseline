@@ -70,8 +70,10 @@ import io.github.alien2003.nightbaseline.ui.interaction.ModalHost
 import io.github.alien2003.nightbaseline.ui.interaction.ModalKind
 import io.github.alien2003.nightbaseline.ui.interaction.ModalScope
 import io.github.alien2003.nightbaseline.ui.interaction.modalPanel
+import io.github.alien2003.nightbaseline.ui.interaction.nbSwapLayer
 import io.github.alien2003.nightbaseline.ui.interaction.nbVerticalScroll
 import io.github.alien2003.nightbaseline.ui.interaction.rememberNbScrollState
+import io.github.alien2003.nightbaseline.ui.interaction.rememberNbSwap
 import io.github.alien2003.nightbaseline.ui.layout.LayoutMode
 import io.github.alien2003.nightbaseline.ui.layout.LayoutSpec
 import io.github.alien2003.nightbaseline.ui.material.ShellMaterial
@@ -148,13 +150,20 @@ fun MetricDetailScreen(
     ) { padding ->
         val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val top = maxOf(barBottom, statusBar + topBarHeight(layout.mode)) + NbSpace.s3
-        when (layout.mode) {
-            LayoutMode.Glance -> GlanceDetail(state, actions, padding, scroll)
-            LayoutMode.Tabletop -> TabletopDetail(state, layout, actions, padding, scroll)
-            LayoutMode.Book -> BookDetail(state, layout, actions, padding, top, scroll)
-            LayoutMode.WideShort -> WideShortDetail(state, layout, actions, padding, top, scroll)
-            LayoutMode.Compact, LayoutMode.CompactShort -> SingleColumn(state, layout, actions, padding, top, scroll)
-            else -> WideColumn(state, layout, actions, padding, top, scroll)
+        // Round 8 (item 3): the loading skeleton and the content are two peers of one in-page Swap on the Nav spring:
+        // the skeleton fades out, the content in, and they change where both are invisible. The chrome (top bar,
+        // title, back and info buttons) is the same in both, so nothing of it moves when the data arrives.
+        val swap = rememberNbSwap(state.loading, key = { it }, id = "metric-content")
+        val shown = if (swap.shown && !state.loading) state.copy(loading = true) else state
+        Box(Modifier.fillMaxSize().nbSwapLayer(swap)) {
+            when (layout.mode) {
+                LayoutMode.Glance -> GlanceDetail(shown, actions, padding, scroll)
+                LayoutMode.Tabletop -> TabletopDetail(shown, layout, actions, padding, scroll)
+                LayoutMode.Book -> BookDetail(shown, layout, actions, padding, top, scroll)
+                LayoutMode.WideShort -> WideShortDetail(shown, layout, actions, padding, top, scroll)
+                LayoutMode.Compact, LayoutMode.CompactShort -> SingleColumn(shown, layout, actions, padding, top, scroll)
+                else -> WideColumn(shown, layout, actions, padding, top, scroll)
+            }
         }
     }
 }

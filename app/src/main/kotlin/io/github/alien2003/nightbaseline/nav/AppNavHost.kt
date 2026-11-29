@@ -313,6 +313,7 @@ fun AppNavHost(
             .nbKeyIntents { intent -> intent !is NbKeyIntent.Move && intent !is NbKeyIntent.Page && shortcuts(intent) },
     ) {
         RegisterKeyShortcuts(shortcuts)
+        val rootVm: AppRootViewModel = appViewModel()
         val startDestination: Any = remember { if (onboardingDone) TopLevelRoute else OnboardingRoute() }
         val onSheet: (AppSheet, String, String) -> Unit = { s, source, title ->
             sheet = s
@@ -326,6 +327,7 @@ fun AppNavHost(
             // Fixed for the life of the graph: a change of the flag must not rebuild the graph (that would clear the
             // back stack and drop the step the redirect above asks for).
             startDestination = startDestination,
+            prefetch = rootVm::prefetch,
         ) {
             graph(
                 layout = layout,
@@ -514,7 +516,15 @@ private fun NavGraphBuilder.graph(
                 }
                 navController.nbPop()
             }
-            state?.let { s ->
+            // Round 8 (item 3): never an empty page. The ViewModel starts from the state this metric last built (or
+            // the tap's prefetch); without one the page shows its loading skeleton in its final chrome, and the
+            // content fades in through the screen's in-page Swap when the read arrives.
+            val loading =
+                remember(
+                    route.metric,
+                    route.date,
+                ) { MetricDetailViewModel.loading(MetricId(route.metric), route.date?.let(LocalDate::parse)) }
+            (state ?: loading).let { s ->
                 MetricDetailScreen(
                     s.copy(selected = selection, explainerOpen = explainer),
                     layout.forDetail(),
@@ -894,6 +904,7 @@ private fun SettingsDestination(
                 onGlass = vm::setGlass,
             )
         }
+    // Never null since round 8 (the ViewModel opens with its last state or the loading state).
     state?.let { s ->
         // The page comes straight from the ViewModel: what is shown and what Back closes are the same page. The
         // screen draws its sub-pages as a framework stack (ADR 0011).

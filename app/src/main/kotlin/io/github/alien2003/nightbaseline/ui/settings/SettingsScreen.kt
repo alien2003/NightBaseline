@@ -52,8 +52,10 @@ import io.github.alien2003.nightbaseline.ui.interaction.ModalKind
 import io.github.alien2003.nightbaseline.ui.interaction.ModalScope
 import io.github.alien2003.nightbaseline.ui.interaction.NbStackHost
 import io.github.alien2003.nightbaseline.ui.interaction.NbSwitcher
+import io.github.alien2003.nightbaseline.ui.interaction.nbSwapLayer
 import io.github.alien2003.nightbaseline.ui.interaction.nbVerticalScroll
 import io.github.alien2003.nightbaseline.ui.interaction.rememberNbScrollState
+import io.github.alien2003.nightbaseline.ui.interaction.rememberNbSwap
 import io.github.alien2003.nightbaseline.ui.layout.LayoutMode
 import io.github.alien2003.nightbaseline.ui.layout.LayoutSpec
 import io.github.alien2003.nightbaseline.ui.model.rememberUiText
@@ -186,7 +188,10 @@ private fun SinglePanePages(
     // ADR 0011 round 8 (item 1): what a page draws does not depend on which page is shown, so a push, a pop or a
     // back gesture's commit (the page changes in the ViewModel) recomposes nothing of the pages: the list revealed by
     // a pop shows exactly what it parked. The shown page is read only by the back button's click.
-    val pagesState = state.copy(page = SettingsPage.Main)
+    // Round 8 (item 3): the rows of a page opened before the first read fade in through an in-page Swap on the Nav
+    // spring (the chrome, title and back button stay as they are).
+    val swap = rememberNbSwap(state.loading, key = { it }, id = "settings-content")
+    val pagesState = state.copy(page = SettingsPage.Main, loading = swap.shown)
     val shownPage by rememberUpdatedState(page)
     val currentActions by rememberUpdatedState(actions)
     NbStackHost(stack = stack, key = { it }, onBack = actions.onBack, id = "settings") { shown ->
@@ -202,7 +207,7 @@ private fun SinglePanePages(
             onBack = onBack,
             column = titleColumn(layout),
         ) { padding ->
-            SinglePaneColumn(layout, padding, scroll) {
+            SinglePaneColumn(layout, padding, scroll, Modifier.nbSwapLayer(swap)) {
                 PageContent(pagesState, actions, shown, inlineSensitivity(layout))
             }
         }
@@ -230,7 +235,10 @@ private fun pageTitle(page: SettingsPage): Int =
 
 private fun inlineSensitivity(layout: LayoutSpec): Boolean = layout.mode == LayoutMode.Medium || layout.mode == LayoutMode.WideShort
 
-/** One page in single-pane form. */
+/**
+ * One page in single-pane form; no rows while nothing is read ([SettingsState.loading], round 8: the page shows its
+ * chrome, and in single pane the rows fade in through an in-page Swap when the first read arrives).
+ */
 @Composable
 private fun PageContent(
     state: SettingsState,
@@ -238,6 +246,7 @@ private fun PageContent(
     page: SettingsPage,
     inlineSensitivity: Boolean = false,
 ) {
+    if (state.loading) return
     when (page) {
         SettingsPage.Main -> MainGroups(state, actions, inlineSensitivity)
         SettingsPage.SourcePicker -> SourcePickerContent(state, actions)
@@ -274,12 +283,13 @@ private fun SinglePaneColumn(
     layout: LayoutSpec,
     padding: PaddingValues,
     scroll: ScrollState,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     // With a vertical (non-separating) fold the column is start-aligned so controls keep off the crease.
     val alignment = if (layout.verticalFold != null) Alignment.Start else Alignment.CenterHorizontally
     Column(
-        Modifier
+        modifier
             .fillMaxSize()
             .nbVerticalScroll(scroll, id = "settings-1")
             .padding(padding)

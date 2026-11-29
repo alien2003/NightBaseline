@@ -182,6 +182,8 @@ data class SettingsState(
     val checkingSources: Boolean = false,
     /** The last "Check again" on the source page still found no source. */
     val sourcesRechecked: Boolean = false,
+    /** Nothing read yet (round 8): the pages show their chrome and no rows; the rows fade in with the first read. */
+    val loading: Boolean = false,
 ) {
     /** Notification switches can change only when the system allows notifications. */
     val notificationsBlocked: Boolean get() = notificationAccess == NotificationAccess.Blocked

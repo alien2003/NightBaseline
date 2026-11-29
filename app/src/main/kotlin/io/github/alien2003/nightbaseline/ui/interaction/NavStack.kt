@@ -62,6 +62,12 @@ class NbPageNavigator : Navigator<NbPageNavigator.Destination>() {
         m.dispatch(stackGo(m.state.stack, keys, side))
     }
 
+    /**
+     * Starts the data of a page the framework is asked to open ([nbPush], [nbGo]), before the controller navigates
+     * (round 8): set by [NbNavStack]'s caller; it must only start work, never wait for it.
+     */
+    internal var prefetch: (Any) -> Unit = {}
+
     /** Nesting of [nbBatch]: the stack is applied to the machine once, when the outermost batch ends. */
     internal var batching = 0
 
@@ -129,13 +135,15 @@ fun rememberNbNavController(): NavHostController {
 
 /**
  * The app's page stack on a navigation-compose controller, drawn by [NbStackHost]: every push and pop of every route
- * runs the Page kind; Back pops the controller. Deep links stay manual (the caller navigates).
+ * runs the Page kind; Back pops the controller. Deep links stay manual (the caller navigates). [prefetch] starts the
+ * data of a route the framework is asked to open, in the same input event, before the controller navigates.
  */
 @Composable
 fun NbNavStack(
     navController: NavHostController,
     startDestination: Any,
     modifier: Modifier = Modifier,
+    prefetch: (route: Any) -> Unit = {},
     builder: NavGraphBuilder.() -> Unit,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -143,6 +151,7 @@ fun NbNavStack(
     navController.setLifecycleOwner(lifecycleOwner)
     navController.setViewModelStore(store.viewModelStore)
     val navigator = remember(navController) { navController.pageNavigator() }
+    navigator.prefetch = prefetch
     // Rebuilt when the builder changes (it captures the layout and the callbacks), as NavHost does; the controller
     // moves its entries onto the new destinations.
     val graph =
@@ -200,8 +209,12 @@ fun NavHostController.nbBatch(block: NavHostController.() -> Unit) {
     navigator.sync()
 }
 
-/** Pushes [route] whatever runs (a deep link, a fold that re-projects a pane as a page). */
+/**
+ * Pushes [route] whatever runs (a deep link, a fold that re-projects a pane as a page). The page's data is started
+ * first (round 8: the tap's input event starts it, so the page's first frame usually finds it built).
+ */
 fun <T : Any> NavHostController.nbGo(route: T) {
+    pageNavigator().prefetch(route)
     navigate(route)
     pageNavigator().sync()
 }

@@ -14,8 +14,10 @@ import io.github.alien2003.nightbaseline.work.process.HistoryBackfill
 import io.github.alien2003.nightbaseline.work.process.NightReevaluator
 import io.github.alien2003.nightbaseline.work.schedule.NightScheduler
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -109,6 +111,12 @@ class AppData(
     )
 
     private val tick = MutableStateFlow(0)
+
+    /** The last state each screen built (round 8: a page opens seeded with it, never empty). */
+    val screens: ScreenStateCache = ScreenStateCache()
+
+    /** Where a tap's prefetch of the page it opens runs (on [compute]; it outlives no process). */
+    val prefetchScope: CoroutineScope = CoroutineScope(SupervisorJob() + compute)
 
     /** Settings, distinct. */
     val settings: Flow<AppSettings> get() = settingsRepository.settings.distinctUntilChanged()

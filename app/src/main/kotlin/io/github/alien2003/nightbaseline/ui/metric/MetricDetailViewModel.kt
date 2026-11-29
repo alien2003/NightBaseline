@@ -22,8 +22,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -46,12 +48,20 @@ class MetricDetailViewModel
         private val anchor = handle.get<String>(KEY_DATE)?.let(LocalDate::parse)
         private val period = MutableStateFlow(handle.get<String>(KEY_PERIOD)?.let { p -> ChartPeriod.entries.firstOrNull { it.name == p } })
 
-        /** The screen state without the route's selection and explainer; null until the first read. */
+        /**
+         * The screen state without the route's selection and explainer. It starts from the state this metric last
+         * built ([AppData.screens], round 8: also what the tap's [prefetch] built), null when there is none yet (the
+         * page then shows its loading skeleton).
+         */
         val ui: StateFlow<MetricDetailState?> =
             combine(period, data.settings, data.access.status, data.allNights, data.recentRuns) { p, settings, access, all, runs ->
-                build(p, settings, access, all, runs)
+                build(p, settings, access, all, runs).also { data.screens.put(cacheKey(metric, anchor, p), it) }
             }.flowOn(data.compute)
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+                .stateIn(
+                    viewModelScope,
+                    SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                    data.screens.get(cacheKey(metric, anchor, period.value)),
+                )
 
         /** A period segment was chosen (saved). */
         fun setPeriod(value: ChartPeriod) {
@@ -80,6 +90,50 @@ class MetricDetailViewModel
             const val KEY_PERIOD: String = "period"
 
             private const val STOP_TIMEOUT_MS = 5_000L
+
+            /** The [AppData.screens] key of the state of [metric] on [anchor] with the [chosen] period. */
+            fun cacheKey(
+                metric: MetricId,
+                anchor: LocalDate?,
+                chosen: ChartPeriod?,
+            ): String = "metric/${metric.key}/$anchor/${chosen?.name}"
+
+            /**
+             * Builds the state a Metric page of [metric] on [anchor] opens with, off the main thread, into
+             * [AppData.screens] (round 8: started by the tap that pushes the page, so the page's ViewModel usually
+             * finds it there in its first frame). A prefetch that does not finish in time changes nothing: the page
+             * shows its skeleton and its own read fades the content in.
+             */
+            fun prefetch(
+                data: AppData,
+                metric: MetricId,
+                anchor: LocalDate?,
+                chosen: ChartPeriod? = null,
+            ) {
+                val key = cacheKey(metric, anchor, chosen)
+                if (data.screens.get<MetricDetailState>(key) != null) return
+                data.prefetchScope.launch {
+                    val settings = data.settings.first()
+                    val all = data.allNights.first()
+                    val runs = data.recentRuns.first()
+                    val access = data.access.status.value
+                    val state = build(metric, anchor, chosen, settings, access, all, runs, data.now(), data.zoneId(), data.lastRead(runs))
+                    data.screens.put(key, state)
+                }
+            }
+
+            /** The loading skeleton of [metric] on [anchor] (`LOADING`): the page's final chrome, placeholder blocks. */
+            fun loading(
+                metric: MetricId,
+                anchor: LocalDate?,
+            ): MetricDetailState =
+                MetricDetailState(
+                    metric = MetricUi(metric, MetricState.NotProvided),
+                    anchorDate = anchor ?: LocalDate.MIN,
+                    series = null,
+                    source = "",
+                    loading = true,
+                )
 
             /** The pure mapping (shared with the two-pane Home detail pane and the tests). */
             @Suppress("LongParameterList")

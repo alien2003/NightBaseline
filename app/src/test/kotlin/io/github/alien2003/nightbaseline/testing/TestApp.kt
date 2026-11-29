@@ -14,6 +14,7 @@ import io.github.alien2003.nightbaseline.data.hc.HcPermissions
 import io.github.alien2003.nightbaseline.data.hc.HealthConnectReader
 import io.github.alien2003.nightbaseline.data.hc.fake.FakeHealthConnectGateway
 import io.github.alien2003.nightbaseline.data.local.NightRecord
+import io.github.alien2003.nightbaseline.data.local.NightRepository
 import io.github.alien2003.nightbaseline.data.local.fake.FakeSettingsRepository
 import io.github.alien2003.nightbaseline.data.local.fake.InMemoryNightRepository
 import io.github.alien2003.nightbaseline.data.local.fake.InMemoryRunLog
@@ -36,6 +37,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import java.time.Clock
 import java.time.Instant
@@ -133,6 +137,8 @@ class TestApp(
     nights: Int = SampleData.evaluated.size,
     settings: AppSettings = AppSettings(onboardingDone = true),
     access: AccessStatus? = allowed(),
+    /** While false, the stored nights' flows emit nothing (a read that has not completed); null: never held. */
+    private val nightsGate: StateFlow<Boolean>? = null,
 ) {
     /** The clock. */
     val clock = SettableClock(now)
@@ -170,7 +176,7 @@ class TestApp(
     val data =
         AppData(
             settingsRepository = this.settings,
-            nightRepository = this.nights,
+            nightRepository = nightsGate?.let { GatedNightRepository(this.nights, it) } ?: this.nights,
             runLog = runLog,
             access = this.access,
             checks = { running },
@@ -256,4 +262,22 @@ class TestApp(
             }
         }
     }
+}
+
+/** [delegate] whose observing flows wait until [gate] is true: a database read that has not completed yet. */
+class GatedNightRepository(
+    private val delegate: NightRepository,
+    private val gate: StateFlow<Boolean>,
+) : NightRepository by delegate {
+    override fun observe(sourcePackage: String): Flow<List<NightRecord>> =
+        flow {
+            gate.first { it }
+            emitAll(delegate.observe(sourcePackage))
+        }
+
+    override fun observeAll(): Flow<List<NightRecord>> =
+        flow {
+            gate.first { it }
+            emitAll(delegate.observeAll())
+        }
 }

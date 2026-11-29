@@ -36,7 +36,10 @@ class NightDetailViewModel
         private val section =
             handle.get<String>(KEY_SECTION)?.let { s -> TopLevel.entries.firstOrNull { it.name == s } } ?: TopLevel.History
 
-        /** The screen state; null until the first read. */
+        /**
+         * The screen state. It opens with the state this night last built ([AppData.screens]) or, before any read,
+         * the night's loading state (round 8, item 3: a pushed night never slides in empty).
+         */
         val ui: StateFlow<NightDetailState?> =
             combine(date, data.settings, data.access.status, data.allNights, data.recentRuns) { d, settings, access, all, runs ->
                 val records = NightPresenter.mergeSources(all, settings.sourcePackage)
@@ -52,9 +55,15 @@ class NightDetailViewModel
                     next = newer,
                     banner = banner,
                     section = section,
-                )
+                ).also { data.screens.put(cacheKey(d), it) }
             }.flowOn(data.compute)
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), seed())
+
+        private fun seed(): NightDetailState {
+            val d = date.value
+            return data.screens.get<NightDetailState>(cacheKey(d))?.copy(section = section)
+                ?: NightDetailState(night = NightPresenter.placeholder(d, NightState.Loading), source = "", section = section)
+        }
 
         /** The shown night's date. */
         val shownDate: StateFlow<LocalDate> get() = date
@@ -78,6 +87,9 @@ class NightDetailViewModel
         companion object {
             /** `NightRoute.date`. */
             const val KEY_DATE: String = "date"
+
+            /** The [AppData.screens] key of the night of [date]. */
+            private fun cacheKey(date: LocalDate): String = "night/$date"
 
             /** `NightRoute.section`. */
             const val KEY_SECTION: String = "section"

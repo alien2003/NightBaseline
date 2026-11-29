@@ -111,9 +111,28 @@ class SettingsViewModel
                         },
                     checkingSources = o.checkingSources,
                     sourcesRechecked = o.sourcesRechecked,
-                )
+                ).also { data.screens.put(CACHE_KEY, it) }
             }.flowOn(data.compute)
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), seed())
+
+        /**
+         * The state the screen opens with (round 8, item 3): the last one any Settings page built (the Settings
+         * section, an earlier sub-page) with this ViewModel's page, else the loading state (the pages' chrome, no
+         * rows), never null, so a pushed Settings page never slides in empty.
+         */
+        private fun seed(): SettingsState {
+            val o = options.value
+            val last = data.screens.get<SettingsState>(CACHE_KEY)
+            return last?.copy(page = o.page, section = o.section, pendingSource = null, sources = o.sources)
+                ?: SettingsState(
+                    page = o.page,
+                    section = o.section,
+                    sourceLabel = "",
+                    sourcePackage = "",
+                    version = data.platform.versionName,
+                    loading = true,
+                )
+        }
 
         /** Opens a page (single pane) or the detail pane content (two panes). */
         fun openPage(page: SettingsPage) {
@@ -232,6 +251,9 @@ class SettingsViewModel
             private const val KEY_SECTION = "settings_section"
             private const val KEY_SETUP_AGAIN = "setup_again"
             private const val STOP_TIMEOUT_MS = 5_000L
+
+            /** The [AppData.screens] key of the Settings state. */
+            private const val CACHE_KEY = "settings"
 
             /** Screen preset of a stored level (the z thresholds are the same: 3.0, 2.5, 2.0). */
             fun presetOf(level: SensitivityLevel): SensitivityPreset =
