@@ -251,8 +251,17 @@ it. What is in place:
   draws (`Modifier.preferredFrameRate`).
 - **No recomposition while scrolling**: the top bars read the scroll offset in layers and derived state only.
   `ScrollCostTest` flings Last night, History and Settings and fails if a screen body composes again;
-  `TabSwitchCostTest` and `RowInteractionCostTest` guard tab switches and row presses. The hooks are `PerfProbe` /
-  `CountComposition` (a no-op in the app).
+  `TabSwitchCostTest` and `RowInteractionCostTest` guard tab switches and row presses; `SettingsGestureCostTest`
+  checks that a Settings sub-page's back gesture (start, moves, commit) composes and measures nothing of the list. The
+  hooks are `PerfProbe` / `CountComposition` and `Modifier.countMeasure` (no-ops in the app: nothing installs a sink).
+- **Pages never open empty** (ADR 0011 round 8): the ViewModels of Metric, Night and Settings write every built state
+  into `AppData.screens` (`ScreenStateCache`, in memory only) and open with it; `NbNavStack(prefetch = ...)` lets a
+  tap's `nbPush` / `nbGo` start a page's data before the controller navigates (`AppRootViewModel.prefetch`, Metric
+  today). Without a cached state a page shows its loading skeleton in its final chrome. `PageSeedTest` opens every
+  pushed screen of `AppScreens` with a held database (`TestApp(nightsGate = ...)`).
+- **Sheets**: `ModalHost(prewarm = ...)` keeps that panel parked after launch, so its first open composes nothing
+  (`NavRound8Test` item 4). A parked panel stays composed between opens: content that scrolls uses
+  `rememberNbPanelScrollState()` so it opens at its top.
 - **Stability**: UI models are `@Immutable` / `@Stable`; `app/compose-stability.conf` declares the `java.time` value
   types stable, so calendar cells given equal dates are skipped.
 - **Start-up**: the hand-written baseline profile (`app/src/main/baseline-prof.txt`) covers the app's own packages,

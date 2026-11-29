@@ -32,6 +32,19 @@ Live project state. A new session starts here. Updated after every step. Last fu
   split width, theme, rotation; frames: scroll 0.71 % janky, tab switch 3.6 %.
 
 ## In progress
+- Round 8 of ADR 0011 (2026-11-29, on top of main = 0.1.2), the owner's feedback on 0.1.2 and open items: (T1) a
+  Settings sub-page's back gesture no longer recomposes the list at its commit (the start frames already composed
+  nothing; the felt lag is HYPOTHESIS: this commit work plus the parked list's first draw); (T2) tab changes are mirror
+  images in both directions (the section being left is always the upper layer); (T3) pushed pages open with their last
+  state (in-memory `ScreenStateCache`, Metric prefetched from the tap) or their skeleton, content fading in through a
+  Swap; (T4) the explainer sheet stays parked after launch, its first open composes nothing (strict test replaces the
+  worst-frame R3-5 check); (T5) a platform-cancelled edge stroke never steps the night pager; unfold during a push not
+  reproduced in Robolectric (guard test); (T6) CI network retries and cache scope (ADR 0012). Verified by unit and
+  Robolectric tests (`SettingsGestureCostTest`, `NavRound8Test`, `PageSeedTest`, `UnfoldDuringPushTest`; each shown
+  to fail on the old code or its mutation) and the unit shard; interaction sweeps and screenshots run in CI only. Not
+  measured on the emulator or felt on the phone (ask): T1 to T5. Open: the unfold-during-push case of the emulator,
+  the deep link page composed in the motion's first frame (measurement 10), Night's content fade, Home's two-pane
+  metric pane in the shared cache.
 - Round 7 of ADR 0011 (2026-11-28, on top of wip/nav-core 98f9067): a release leaves on the side the finger moved the
   page (sections take the finger's side; a caught page from the other side changes side at its rest; bunched move
   samples no longer inflate the release velocity; a release takes at least two frames), the take-over after a cancel

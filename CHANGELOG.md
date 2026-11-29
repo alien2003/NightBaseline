@@ -10,6 +10,20 @@ section are absolute ([docs/development.md](docs/development.md#releases)).
 
 ## [Unreleased]
 
+### Changed
+
+- **Switching tabs moves the same way in both directions.** Going to the next tab and coming back are now mirror
+  images: the tab you leave slides away and the new one comes in from under it, at the same speed either way.
+- **Pages open with their content.** A measurement, a night or a Settings page opens with what it showed last time;
+  when there is nothing yet it shows its outline at once and the content fades in, without the page jumping.
+
+### Fixed
+
+- **Going back from a Settings page (for example Sensitivity) no longer lags.** The Settings list underneath is ready
+  and is no longer rebuilt when the back swipe or Back finishes.
+- **The first "How your usual range works" sheet after starting the app opens smoothly**, like every later one.
+- **A back swipe from the screen edge on a night no longer sometimes jumps to another night.**
+
 ## [0.1.2] - 2026-11-28
 
 Navigation update. Every way of moving between pages now runs through one navigation model, so the back gesture,

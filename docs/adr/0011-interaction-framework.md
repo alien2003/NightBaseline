@@ -556,10 +556,74 @@ Not verified on a device: the platform's event order on the owner's phone (findi
 reducer's take-over rule, only through S1) and the wall-time gain (finding 3) need a re-measure on the emulator and
 the phone.
 
+### Round 8 (2026-11-29): the owner's feedback on 0.1.2 and the open items of round 7
+
+**T1 a Settings sub-page's back gesture (owner: "lags a little").** Diagnosed with a counting test on the owner's
+outer screen (`SettingsGestureCostTest`, `PerfProbe` composition and measure hooks on the Settings rows, solid and
+glass): the gesture's start and move frames already composed and measured nothing (the list below is parked like the
+page below of every stack, round 7), but the commit recomposed and re-measured the list (`SettingsMainGroups` and two
+rows): the page was part of the state every page read (`SettingsState.page`), and `SettingsDestination` rebuilt
+`SettingsActions` (a new Back lambda) on every page change. The pages now read a page-independent state, the actions
+are remembered and Back reads the shown page when it runs. Test: start, four move frames and the commit to the
+settle compose and measure nothing of the pages (fails on the old code: `{SettingsMainGroups=1, SettingsRow=2,
+measure:SettingsRow=2}`). [HYPOTHESIS: the felt lag is this commit work plus the parked list's first draw at the
+gesture's start (its layer records nothing while parked, round 7); the draw is not measured on a device yet.]
+
+**T2 tabs are symmetric (owner: the speed looks different left and right).** Confirmed: the Tab kind drew the higher
+bar index as the upper layer, so a change to a later section slid the new one over the old one on the push curve
+(`tx = W (1 - p^2.2)`, slow at first in p) and the change back slid the old one off on the pop curve (fast at first):
+different layers on different curves. Now the section being left is always the upper layer and leaves away from the
+new section's bar side (`tabSide`: e = -side towards a later section, +side towards an earlier one); the new section
+comes in from a third of the width under it. Both directions are the pop geometry on the same spring, mirrored; the
+gesture back to the first section is unchanged (it was already this pose). Test (`NavRound8Test` item 2): every frame
+of 0 -> 1 against 1 -> 0 and of 1 -> 2 against 2 -> 1, dark and light: entering and leaving tx mirrored within
+0.5 px, alpha and dim equal, the same layer on top (`NbFrame.upper`); fails with the round 7 rule at frame 0
+(1077 px against 333 px).
+
+**T3 pages never slide in empty (measurement 1).** Every ViewModel that builds a pushed page's state (Metric, Night,
+Settings) writes it into an in-memory `ScreenStateCache` (`AppData.screens`, process lifetime) and opens with it
+synchronously. `NbNavStack(prefetch)` is called by `nbGo` / `nbPush` in the tap's input event before the controller
+navigates; the app starts the Metric state's build there on the compute dispatcher (`AppRootViewModel.prefetch`), so
+the page's first frame usually finds it. On a miss a page shows its final chrome: Metric its loading skeleton
+(`MetricDetailState.loading`: top bar, title, buttons, skeleton blocks), Settings its page chrome without rows
+(`SettingsState.loading`), Night its loading card; Metric and the single-pane Settings pages fade the content in
+through an in-page Swap on the Nav spring (`metric-content`, `settings-content`). Test (`PageSeedTest`): every pushed
+screen of `AppScreens` with a database whose reads never complete (`TestApp(nightsGate)`): the push moves in its
+first frame, the page shows its title, and when the reads complete every top bar title keeps its bounds within
+1 px; Metric and Settings fade in over at least three Swap frames. Fails on the old code for all seven pushed pages
+("the page is empty while its data loads"). Not done: the shared cache does not yet hold Home's two-pane metric pane
+state (it builds its own), Night has no fade (its loading card is replaced in one frame), the onboarding steps are
+not covered (they read no stored nights).
+
+**T4 the first sheet open after launch (R3-5).** `ModalHost(prewarm)` composed the prewarm panel for two frames and
+dropped it, so the first open composed and measured the whole sheet in its open frame. Now the prewarm panel is
+parked: composed shortly after launch at the same call site the open panel uses (`ModalPanel`, a skippable function
+of its value), drawn for two frames in its rest pose at alpha 1/100 (render paths warmed where it will be drawn), then
+not drawn and placed outside the window (no hit test reaches it), with no semantics; its measured height stays, so
+its open also skips R8's wait. A parked panel stays composed between opens; `rememberNbPanelScrollState` returns its
+content to the top once it is hidden. The weakened R3-5 check of `NavFramesTest` (worst frame within twice a warm
+open's) is replaced by the strict `NavRound8Test` item 4: zero compositions and zero measure passes of the sheet in
+the open frame and while it opens, also on the second open; parked: no semantics, no draw after the warm-up. Fails
+with round 5's drop after the warm-up (2 compositions against 1).
+
+**T5 small items.** (a) Measurement 6: the platform takes an edge stroke for the back gesture after the app has seen
+its first moves and cancels the pointer; Compose delivers the cancel as an up that is already consumed, and the
+horizontal gesture took it as a lift, so a stroke past the touch slop stepped the night pager. A consumed up now
+ends the gesture as a cancel (`NavRound8Test` item 5: ten cancelled edge strokes step nothing, a lifted one steps;
+fails without the fix at the first stroke). [HYPOTHESIS: that the phone's 2 of 10 are this path; not re-measured.]
+(b) Unfold during a push (measurement 9): not reproduced through `AppNavHost` in Robolectric; `UnfoldDuringPushTest`
+unfolds 0 to 24 frames into the push of a Metric page and of a night and ends in the same back stack, titles and
+detail pane as an unfold after the push (it passes on the round 7 code too). The emulator's case stays open. (c) A
+deep link starts its page's data first (it goes through `nbGo`), but its page is still composed in the motion's first
+frame (measurement 10 open).
+
+**T6 CI.** ADR 0012 (Gradle's network retries, a retried first invocation, the cache scope).
+
 ### Enforcement
 
-- Navigation: `NavMachineTest` (reducer properties over random event sequences) and `NavFramesTest` (frames of
-  the open items of round 4); the boundary forbids the controller's `navigate` and `popBackStack`, `composable<`,
+- Navigation: `NavMachineTest` (reducer properties over random event sequences), `NavFramesTest` (frames of the open
+  items of round 4), `NavRound6Test`, `NavRound7Test`, `NavRound8Test`, `SettingsGestureCostTest`, `PageSeedTest` and
+  `UnfoldDuringPushTest`; the boundary forbids the controller's `navigate` and `popBackStack`, `composable<`,
   NavHost and its transition parameters outside the framework, so every navigation is an event of a machine.
 - `tools/check-interaction.sh` (pre-commit hook and the CI checks job) and `InteractionBoundaryTest` (`./gradlew
   test`) read one list of forbidden APIs (`tools/interaction-forbidden.txt`) and one allowlist
@@ -587,8 +651,8 @@ the phone.
   entry stays in its lifecycle state (CREATED), so its flows keep the last values they collected while it was shown.
   They are laid out when their content changes, a cost paid while they are hidden instead of in a gesture's frame.
 - A pushed page enters at once (N4, round 5) and shows what it has; R8's wait is gone for pages (round 6, L3: this
-  line used to say it enters up to 300 ms later). A page whose view model has no state yet still slides in empty
-  (measurement 1 of round 5, open).
+  line used to say it enters up to 300 ms later). Since round 8 (T3) it opens with the state its screen last built or
+  its loading skeleton in the final chrome, never empty.
 - Night and month pagers step on a release decided by the fling projection and start with the swipe's velocity; the
   neighbouring page is not dragged under the finger (the view models have no neighbour content) [not changed].
 - Item placement animations of the History list, the shared-bounds morphs and pane resize animations do not exist;

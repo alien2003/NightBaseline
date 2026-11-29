@@ -627,7 +627,7 @@ s is the shown share of the upper layer of a stack pair: s = p for a push, s = 1
 | kind | relation it comes from | pose | gesture -> p |
 |---|---|---|---|
 | Page | one level deeper or shallower in a stack: app routes, settings sub-pages (every layout), the two-pane detail pane's own stack, onboarding steps, the debug catalog | upper `tx = e W (1 - s^2.2)`; lower `tx = -e W/3 s`, dim `0.3 s`; no scale, no fade, no corners | the leaving page moves exactly with the finger: `1 - s^2.2 = min(1, u0 + g)`, g = the touch position's travel since the gesture's start event over the host width (the platform's shaped progress only without a touch position), u0 where a caught pop was |
-| Tab | the top-level sections in bar order (bar, rail, Ctrl+1/2/3, "See all", "See history", Glance "More", back to Home) | the Page geometry, the higher bar index is the upper layer; e from the bar order whatever the swipe edge; the bar and rail stay in place | as Page |
+| Tab | the top-level sections in bar order (bar, rail, Ctrl+1/2/3, "See all", "See history", Glance "More", back to Home) | the Page geometry with the section being left as the upper layer, leaving away from the new section's bar side (e = -1 towards a later section, +1 towards an earlier one, mirrored in RTL): a change and the change back are mirror images frame by frame (round 8; the higher bar index was the upper layer until round 7, so the two directions ran the push and the pop curve); a back swipe leaves to the finger's side; the bar and rail stay in place | as Page |
 | Pager | neighbours in a sequence: previous / next night (button, swipe, arrow keys, Page Up / Down), month (buttons, swipe, keys), the History detail pane's night | outgoing `tx = -e p W`, incoming `tx = e (1 - p) W`; newer values come from the end side; the night pager spans the window width (pages enter and leave at the screen edges, the gutters are inside each page) | (a swipe decides by fling projection past `STEP_SWIPE_DP`, then runs p). One step area: the whole page answers the swipe, the arrows in the reading direction and Page Up / Down, with focus inside it or without focus through the router |
 | Swap | unordered peers in a fixed place: Home's detail pane metric, Settings section in two panes | outgoing alpha `max(0, 1 - 2p)`, incoming `max(0, 2p - 1)` | - |
 | Sheet | overlay from the bottom | `ty = (1 - p) H`, scrim alpha p | drag `p = 1 - dy / H`; back `p = p0 - g`, g the finger's travel over the window width as for a page |
@@ -657,9 +657,12 @@ spring, so the first frame after a tap, a Back, a bar tap or a key already moves
 press in the same frame. A new event to either state of the running motion only changes its target from (p, v); a
 back gesture takes a running motion over at its current edge; its edge is the start edge plus the finger's travel
 (no hysteresis). The bar shows the machine's logical section. An opening modal panel still waits for its measure
-(R8, at most `ENTER_WAIT_MS`); the explainer sheet is prewarmed once after launch. The page below the
-top of a stack and every visited section are placed and drawn ahead in an invisible layer, so a gesture or a tab change
-starts on an existing layer.
+(R8, at most `ENTER_WAIT_MS`); the explainer sheet is parked after launch (round 8: composed, measured, drawn once
+invisibly, then not drawn, placed outside the window, no semantics), so its open composes and measures nothing and
+does not wait. The page below the top of a stack and every visited section are composed, measured and placed ahead in
+a layer that is not drawn, so a gesture or a tab change starts on an existing layer. A pushed page opens with the state
+its screen last built (an in-memory cache; the tap's push starts the Metric state's build first) or its loading
+skeleton in the final chrome; Metric and Settings fade the content in through an in-page Swap on `Nav`.
 
 ### 9.4 Press, highlight, glow
 
