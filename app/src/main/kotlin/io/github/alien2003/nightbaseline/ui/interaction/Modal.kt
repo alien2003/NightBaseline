@@ -3,12 +3,14 @@ package io.github.alien2003.nightbaseline.ui.interaction
 import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.animation.splineBasedDecay
 import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -22,9 +24,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -38,12 +42,14 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import io.github.alien2003.nightbaseline.R
 import io.github.alien2003.nightbaseline.ui.theme.NbTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -109,6 +115,12 @@ class ModalState internal constructor(
     /** True while the caller wants the panel open. */
     var target: Boolean by mutableStateOf(initial > 0f)
         internal set
+
+    /**
+     * True while the host's parked panel warms up (round 8): drawn in its rest pose at an imperceptible alpha, so its
+     * render paths are warmed where it will be drawn. Snapshot state (read in the panel's layer).
+     */
+    internal var warmPose: Boolean by mutableStateOf(false)
 
     /** Panel height in px, measured by the panel. */
     var panelHeight: Float by mutableFloatStateOf(0f)
@@ -369,11 +381,17 @@ const val MODAL_PANEL_TAG: String = "nb-modal-panel"
  * owns the intent, the host owns the presentation. A request to close from inside (scrim tap, Back or the back
  * gesture through the app's router, a drag down or fling, the close button, a chosen option via [ModalScope.dismiss])
  * calls [onDismiss], the caller clears [value], and the host animates out with the last value still composed; once p
- * is back at 0 nothing of the panel or the scrim stays in the composition. Re-opening while it leaves continues from
- * where it is. The scrim's alpha is p; it takes touches only while the panel is wanted open. The overscroll is off
- * inside the panel.
+ * is back at 0 nothing of the panel or the scrim stays in the composition, except the [prewarm] panel, which is parked
+ * there. Re-opening while it leaves continues from where it is. The scrim's alpha is p; it takes touches only while the
+ * panel is wanted open. The overscroll is off inside the panel.
+ *
+ * [prewarm] (round 8, item 4; R3-5): the panel of this value is composed shortly after the host first appears, measured,
+ * drawn once invisibly (warm render paths) and then parked: kept composed and measured in the same place of the
+ * composition the open panel uses, not drawn, placed outside the window (no input reaches it), without semantics. Its
+ * open then composes and measures nothing: it only changes the layer's properties and starts the spring (round 5
+ * dropped the warmed panel after two frames, so the first open composed it again).
  */
-@Suppress("CyclomaticComplexMethod") // One host: open and close requests, their origins, the panel and the scrim.
+@Suppress("CyclomaticComplexMethod", "LongMethod") // One host: open and close requests, origins, panel, scrim, park.
 @Composable
 fun <T : Any> ModalHost(
     value: T?,
@@ -383,7 +401,6 @@ fun <T : Any> ModalHost(
     prewarm: T? = null,
     content: @Composable ModalScope.(T) -> Unit,
 ) {
-    if (prewarm != null) Prewarm(kind) { content(prewarm) }
     val reduced = LocalNbMotion.current.reduced
     val scope = rememberCoroutineScope()
     val dismissNow by rememberUpdatedState(onDismiss)
@@ -404,35 +421,94 @@ fun <T : Any> ModalHost(
     state.target = wanted
     val branch = LocalNbBackScope.current
     SideEffect { state.branch = branch }
+    val park = remember { ModalPark() }
+    val prewarmNow by rememberUpdatedState(prewarm)
     LaunchedEffect(state, wanted) {
         if (wanted) {
             state.show()
         } else {
             state.hide()
+            // The parked panel keeps its measured height (it stays laid out); any other panel is dropped and the next
+            // open measures it again (R8).
+            if (retained.value != prewarmNow) state.panelHeight = 0f
             retained.value = null
-            // The next open measures its panel again (R8).
-            state.panelHeight = 0f
+        }
+    }
+    if (prewarm != null) {
+        LaunchedEffect(park) {
+            repeat(PREWARM_AFTER_FRAMES) { withFrameNanos { } }
+            park.composed = true
+            repeat(PREWARM_FRAMES) { withFrameNanos { } }
+            park.warm = true
         }
     }
     val present by remember(state) { derivedStateOf { state.target || state.p > 0f } }
-    val shown = value ?: retained.value
-    if (!present || shown == null) return
+    val live = value ?: retained.value
+    val parked = !present || live == null
+    val shown = if (parked) prewarm?.takeIf { park.composed } else live
+    state.warmPose = parked && !park.warm
+    if (shown == null) return
     if (wanted) RegisterBackTarget(state.backTarget)
     val modalScope = remember(state) { ModalScope(state) }
-    ModalLayer(modifier, state, wanted) { modalScope.content(shown) }
+    // One call site for the parked and the open panel, so opening the parked value keeps its composition; the panel
+    // is a skippable function of its value, so a change of the layer (parked to open) does not run it again.
+    ModalLayer(
+        modifier.parkedModal(park) { parked },
+        state,
+        wanted,
+        hidden = parked,
+    ) { ModalPanel(modalScope, shown, content) }
 }
 
-/** The scrim and the panel of a modal (shared by the host and its prewarm, so the prewarm runs the same code). */
+/** The panel of [value]: skipped when the layer around it changes and its value does not (round 8). */
+@Composable
+private fun <T : Any> ModalPanel(
+    scope: ModalScope,
+    value: T,
+    content: @Composable ModalScope.(T) -> Unit,
+) {
+    scope.content(value)
+}
+
+/** Where the parked panel of a [ModalHost] is: composed after launch, then warm (drawn once, invisibly). */
+private class ModalPark {
+    var composed: Boolean by mutableStateOf(false)
+    var warm: Boolean by mutableStateOf(false)
+}
+
+/**
+ * The layer of a modal that may be parked ([parked] reads true): while parked it is drawn only during its warm-up
+ * frames, at an imperceptible alpha (an alpha of 0 is skipped by the renderer, so nothing would be warmed), and after
+ * them it records nothing and is placed outside the window, so no touch can reach it. The chain is the same parked or
+ * open: opening only changes this layer's properties and its placement.
+ */
+private fun Modifier.parkedModal(
+    park: ModalPark,
+    parked: () -> Boolean,
+): Modifier =
+    this
+        .offset { if (parked() && park.warm) IntOffset(0, PARKED_OFFSET_PX) else IntOffset.Zero }
+        .graphicsLayer { alpha = if (parked()) PREWARM_ALPHA else 1f }
+        .drawWithContent { if (!parked() || !park.warm) drawContent() }
+
+/** The scrim and the panel of a modal. [hidden]: parked, no semantics and no input. */
 @Composable
 private fun ModalLayer(
     modifier: Modifier,
     state: ModalState,
     wanted: Boolean,
+    hidden: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val close = stringResource(R.string.a11y_close)
     CompositionLocalProvider(LocalOverscrollFactory provides null) {
-        Box(modifier.fillMaxSize().onSizeChanged { state.hostWidth = it.width.toFloat() }, contentAlignment = state.kind.alignment) {
+        Box(
+            modifier
+                .fillMaxSize()
+                .onSizeChanged { state.hostWidth = it.width.toFloat() }
+                .then(if (hidden) ParkedSemantics else Modifier),
+            contentAlignment = state.kind.alignment,
+        ) {
             Box(
                 Modifier
                     .matchParentSize()
@@ -453,6 +529,9 @@ private fun ModalLayer(
     }
 }
 
+/** A parked panel has no semantics (screen readers, tests). */
+private val ParkedSemantics: Modifier = Modifier.clearAndSetSemantics {}
+
 /**
  * The panel's own modifier, applied by the sheet and dialog surfaces right outside them: measures the panel, draws
  * its pose from the host's p ([NbPoses.modal]; reduced motion: the snap makes it binary) and, while it leaves,
@@ -462,9 +541,10 @@ fun Modifier.modalPanel(state: ModalState): Modifier =
     this
         .onSizeChanged { state.panelHeight = it.height.toFloat() }
         .graphicsLayer {
-            val p = state.p
+            val warm = state.warmPose
+            val p = if (warm) 1f else state.p
             val pose = NbPoses.modal(state.kind.kind, p, size.height)
-            if (p > 0f && p < 1f) {
+            if (!warm && p > 0f && p < 1f) {
                 NbMotionProbe.frames?.invoke(
                     NbFrame(
                         "modal",
@@ -508,54 +588,39 @@ fun Modifier.sheetNestedScroll(state: ModalState): Modifier {
     return nestedScroll(nested)
 }
 
+/**
+ * The scroll state of a panel's content that starts at its top on every open: a parked panel ([ModalHost] prewarm,
+ * round 8) stays composed between opens, so its scroll position is reset once it is hidden (at rest, never in an
+ * open's frame).
+ */
+@Composable
+fun ModalScope.rememberNbPanelScrollState(): ScrollState {
+    val scroll = rememberNbScrollState()
+    val modal = state
+    LaunchedEffect(modal, modal.target) {
+        if (modal.target) return@LaunchedEffect
+        snapshotFlow { modal.p }.first { it <= 0f }
+        if (scroll.value != 0) scroll.scrollTo(0)
+    }
+    return scroll
+}
+
 /** The last non-null value, kept for the exit animation (snapshot state: a discarded composition rolls it back). */
 private class RetainedValue<T : Any> {
     var value: T? by mutableStateOf(null)
 }
 
-/**
- * Composes, measures and draws [content] once, shortly after the host first appears, invisibly (alpha 1/100 for
- * [PREWARM_FRAMES] frames, no semantics, no input), then drops it (review R3-5: the first open of a sheet after
- * launch stalled while its content was composed and its glass rendered for the first time). The first real open then
- * runs on warm code, resources and render paths.
- */
-@Composable
-private fun Prewarm(
-    kind: ModalKind,
-    content: @Composable ModalScope.() -> Unit,
-) {
-    val reduced = LocalNbMotion.current.reduced
-    val phase = remember { PrewarmPhase() }
-    LaunchedEffect(phase) {
-        repeat(PREWARM_AFTER_FRAMES) { withFrameNanos { } }
-        phase.on = true
-        repeat(PREWARM_FRAMES) { withFrameNanos { } }
-        phase.on = false
-    }
-    if (!phase.on || reduced) return
-    val scope = remember(kind) { ModalScope(ModalState(kind, reduced = false, initial = 1f, scope = null)) }
-    ModalLayer(
-        Modifier
-            .graphicsLayer { alpha = PREWARM_ALPHA }
-            .clearAndSetSemantics {}
-            .blockInput { true },
-        scope.state,
-        wanted = true,
-    ) { scope.content() }
-}
-
-private class PrewarmPhase {
-    var on: Boolean by mutableStateOf(false)
-}
-
 /** Frames after the host appears before the prewarm (the launch's own frames come first). */
 private const val PREWARM_AFTER_FRAMES = 12
 
-/** Frames the prewarm is drawn. */
+/** Frames the parked panel is drawn after it is composed (its warm-up). */
 private const val PREWARM_FRAMES = 2
 
-/** The prewarm's alpha: drawn (an alpha of 0 is skipped by the renderer), imperceptible. */
+/** The parked panel's alpha: drawn during its warm-up (an alpha of 0 is skipped by the renderer), imperceptible. */
 private const val PREWARM_ALPHA = 0.01f
+
+/** Where a parked panel is placed after its warm-up: far below the window, so hit testing never finds it. */
+private const val PARKED_OFFSET_PX = 1_000_000
 
 /** A panel drawn at rest outside a host (component catalog, previews). */
 @Composable

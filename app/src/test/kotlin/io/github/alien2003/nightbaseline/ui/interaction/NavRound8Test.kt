@@ -5,12 +5,19 @@ import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import io.github.alien2003.nightbaseline.ui.components.NbText
 import io.github.alien2003.nightbaseline.ui.material.EffectsDecision
 import io.github.alien2003.nightbaseline.ui.theme.NightBaselineTheme
 import org.junit.After
@@ -138,10 +145,106 @@ class NavRound8Test {
         }
     }
 
+    /** Compositions, measure passes and draws of a sheet's content. */
+    private class SheetCounts {
+        var compositions = 0
+        var measures = 0
+        var draws = 0
+    }
+
+    /** A sheet panel of [SHEET_ROWS] rows that counts its compositions, measure passes and draws into [c]. */
+    @Composable
+    private fun CountedSheet(
+        state: ModalState,
+        v: Int,
+        c: SheetCounts,
+    ) {
+        SideEffect { c.compositions++ }
+        Column(
+            Modifier
+                .modalPanel(state)
+                .layout { m, k ->
+                    c.measures++
+                    val p = m.measure(k)
+                    layout(p.width, p.height) { p.place(0, 0) }
+                }.drawBehind { c.draws++ },
+        ) {
+            repeat(SHEET_ROWS) { NbText("sheet $v row $it") }
+        }
+    }
+
+    @Test
+    fun `item 4 (R3-5) - the first sheet open after launch composes and measures nothing of the sheet`() {
+        var open by mutableStateOf<Int?>(null)
+        val c = SheetCounts()
+        controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        activity.setContent {
+            NightBaselineTheme(darkTheme = true, effects = EffectsDecision.ForcedSolid) {
+                Box(Modifier.fillMaxSize()) {
+                    // As in the app (AppNavHost's sheets): the host's lambda calls the panel's composable.
+                    ModalHost(open, onDismiss = { open = null }, prewarm = 1) { v -> CountedSheet(state, v, c) }
+                }
+            }
+        }
+        // Launch: the parked panel is composed a few frames after the host appears and drawn once, invisibly.
+        compose.mainClock.autoAdvance = false
+        repeat(PARK_WAIT) {
+            frame()
+            drawWindow()
+        }
+        assertTrue("the sheet is composed ahead (parked) after launch", c.compositions > 0)
+        assertTrue("and measured ahead", c.measures > 0)
+        assertTrue("and drawn once to warm its render paths", c.draws > 0)
+        assertEquals("parked: no semantics", 0, compose.onAllNodesWithText("sheet 1 row 0").fetchSemanticsNodes().size)
+        val drawsParked = c.draws
+        repeat(PARK_WAIT) {
+            frame()
+            drawWindow()
+        }
+        assertEquals("parked: not drawn after its warm-up", drawsParked, c.draws)
+        val c0 = c.compositions
+        val m0 = c.measures
+        // The open frame and the frames of the motion: before round 8 the warmed panel had been dropped after two
+        // frames, so the first open composed and measured the whole sheet in its first frame.
+        compose.runOnUiThread { open = 1 }
+        frame()
+        assertEquals("zero compositions of the sheet in the open frame", c0, c.compositions)
+        assertEquals("zero measure passes of the sheet in the open frame", m0, c.measures)
+        frames.clear()
+        repeat(RUN_FRAMES) { frame() }
+        assertTrue("it opened on the spring (${frames.size} frames)", frames.count { it.host == "modal" } >= MIN_FRAMES)
+        assertEquals("zero compositions while it opens", c0, c.compositions)
+        assertTrue("shown: its semantics are there", compose.onAllNodesWithText("sheet 1 row 0").fetchSemanticsNodes().isNotEmpty())
+        // Closed again: it is parked, not dropped, and the next open composes nothing either.
+        compose.runOnUiThread { open = null }
+        repeat(RUN_FRAMES) { frame() }
+        assertEquals("parked again: no semantics", 0, compose.onAllNodesWithText("sheet 1 row 0").fetchSemanticsNodes().size)
+        val c1 = c.compositions
+        compose.runOnUiThread { open = 1 }
+        frame()
+        assertEquals("the second open composes nothing", c1, c.compositions)
+        compose.mainClock.autoAdvance = true
+        idle()
+    }
+
+    /** Draws the window once in software (the test clock's frames compose and lay out, they do not draw). */
+    private fun drawWindow() {
+        val view = activity.window.decorView
+        val bitmap =
+            android.graphics.Bitmap.createBitmap(
+                view.width.coerceAtLeast(1),
+                view.height.coerceAtLeast(1),
+                android.graphics.Bitmap.Config.ARGB_8888,
+            )
+        view.draw(android.graphics.Canvas(bitmap))
+    }
+
     private companion object {
         const val NANOS_PER_MS = 1_000_000L
         const val RUN_FRAMES = 90
         const val MIN_FRAMES = 6
         const val TOL_PX = 0.5f
+        const val SHEET_ROWS = 40
+        const val PARK_WAIT = 30
     }
 }

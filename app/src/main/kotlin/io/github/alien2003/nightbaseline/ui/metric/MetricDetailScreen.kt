@@ -72,6 +72,7 @@ import io.github.alien2003.nightbaseline.ui.interaction.ModalScope
 import io.github.alien2003.nightbaseline.ui.interaction.modalPanel
 import io.github.alien2003.nightbaseline.ui.interaction.nbSwapLayer
 import io.github.alien2003.nightbaseline.ui.interaction.nbVerticalScroll
+import io.github.alien2003.nightbaseline.ui.interaction.rememberNbPanelScrollState
 import io.github.alien2003.nightbaseline.ui.interaction.rememberNbScrollState
 import io.github.alien2003.nightbaseline.ui.interaction.rememberNbSwap
 import io.github.alien2003.nightbaseline.ui.layout.LayoutMode
@@ -724,7 +725,9 @@ fun ModalScope.RangeExplainerPanel(
     sideLine: String?,
 ) {
     val text = rememberUiText()
-    InfoPanel(layout, text.string(R.string.explainer_title)) { modifier, inner -> ExplainerBody(sideLine, inner, modifier) }
+    // A parked panel (the app's prewarmed explainer, round 8) stays composed between opens: it opens at its top.
+    val scroll = rememberNbPanelScrollState()
+    InfoPanel(layout, text.string(R.string.explainer_title)) { modifier, inner -> ExplainerBody(sideLine, inner, modifier, scroll) }
 }
 
 /** The [ModalKind] of an [InfoPanel] in [layout]: a sheet on phone-like windows, a centred dialog from Medium up. */
@@ -833,10 +836,11 @@ private fun ExplainerBody(
     sideLine: String?,
     inner: PaddingValues,
     modifier: Modifier = Modifier,
+    scroll: ScrollState = rememberNbScrollState(),
 ) {
     val text = rememberUiText()
     val colors = NbTheme.colors
-    Column(modifier.nbVerticalScroll(rememberNbScrollState(), id = "metric-9", contentPadding = inner)) {
+    Column(modifier.nbVerticalScroll(scroll, id = "metric-9", contentPadding = inner)) {
         NbCard(Modifier.fillMaxWidth()) {
             listOfNotNull(
                 text.string(R.string.explainer_range),

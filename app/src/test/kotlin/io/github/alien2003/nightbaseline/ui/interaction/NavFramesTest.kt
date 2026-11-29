@@ -298,21 +298,21 @@ class NavFramesTest {
         }
     }
 
+    /**
+     * R3-7 (timing): the first gesture frames are no slower than twice the median move frame. R3-5, the first sheet
+     * open, is checked strictly since round 8 (`NavRound8Test` item 4: zero compositions and measures of the sheet in
+     * its open frame) instead of this test's former worst-frame comparison.
+     */
     @Test
-    fun `R3-5 and R3-7 - the first sheet open and the first gesture frame are no slower than twice the median frame`() {
-        var open by mutableStateOf<Int?>(null)
+    fun `R3-7 - the first gesture frame is no slower than twice the median frame`() {
         var stack by mutableStateOf(listOf("a", "b"))
         show {
             Box(Modifier.fillMaxSize()) {
                 NbStackHost(stack, key = { it }, onBack = { stack = stack.dropLast(1) }, id = "s") { page ->
                     Column { repeat(ROWS) { NbText("$page $it") } }
                 }
-                ModalHost(open, onDismiss = { open = null }, prewarm = 1) { v ->
-                    Column(Modifier.modalPanel(state)) { repeat(ROWS) { NbText("sheet $v row $it") } }
-                }
             }
         }
-        // Launch: the prewarm runs in the first frames after the host appears.
         repeat(PREWARM_WAIT) { frame() }
         compose.mainClock.autoAdvance = false
 
@@ -322,26 +322,6 @@ class NavFramesTest {
             frame()
             return System.nanoTime() - t0
         }
-
-        fun run(times: MutableList<Long>) {
-            repeat(MOTION_FRAMES) { times += timed {} }
-        }
-        val first = mutableListOf<Long>()
-        first += timed { open = 1 }
-        run(first)
-        compose.runOnUiThread { open = null }
-        repeat(MOTION_FRAMES) { frame() }
-        val later = mutableListOf<Long>()
-        repeat(3) {
-            later += timed { open = 1 }
-            run(later)
-            compose.runOnUiThread { open = null }
-            repeat(MOTION_FRAMES) { frame() }
-        }
-        // The JVM's frame times are noisy and its median frame is mostly idle: the first open's worst frame is
-        // compared with the worst frame of a warm open (an extra stall on the first open is what R3-5 measured).
-        val warm = later.max().coerceAtLeast(MIN_MEDIAN_NS)
-        assertTrue("first sheet open: worst frame ${first.max() / 1e6} ms vs warm ${warm / 1e6} ms", first.max() <= 2 * warm)
         // The first frame of the first back gesture after the push: the page below is parked (composed and drawn).
         val gesture = mutableListOf<Long>()
         gesture += timed { back.dispatchOnBackStarted(BackEventCompat(0f, TOUCH_Y, 0f, BackEventCompat.EDGE_LEFT)) }
