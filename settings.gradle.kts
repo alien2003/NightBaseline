@@ -1,5 +1,9 @@
 pluginManagement {
+    // ADR 0012: the Gradle plugin portal first (it serves every plugin marker, the Kotlin and Android ones included,
+    // and redirects to Maven Central for artifacts published there), then Google for the Android Gradle plugin only,
+    // then Maven Central directly. A plugin is looked up in each repository in this order.
     repositories {
+        gradlePluginPortal()
         google {
             content {
                 includeGroupByRegex("com\\.android.*")
@@ -8,7 +12,6 @@ pluginManagement {
             }
         }
         mavenCentral()
-        gradlePluginPortal()
     }
 }
 

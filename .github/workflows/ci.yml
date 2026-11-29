@@ -164,9 +164,13 @@ jobs:
           retention-days: 7
 
   # The app tests take about an hour in one JVM-per-class run, so they run as three parallel shards that together
-  # cover every class: the screenshot tests, the interaction sweeps (every screen at three window sizes), and the rest.
+  # cover every class: the screenshot tests, the interaction sweeps (every screen at three window sizes), and the rest
+  # (job app-tests-unit). Quick mode (docs/development.md): a push whose head commit message contains "[quick]" skips
+  # the screenshot and sweep shards; "Language and contrast checks", "Lint, test and assemble" and the unit shard still
+  # run. Pull requests and manual runs have no head commit message and always run every shard.
   app-tests:
     name: App tests (${{ matrix.shard }})
+    if: ${{ !contains(github.event.head_commit.message, '[quick]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -179,11 +183,8 @@ jobs:
           - shard: interaction sweeps
             id: sweeps
             filter: --tests '*InteractionSweep*Test' --tests '*InteractionReachTest'
-          - shard: unit and contrast
-            id: unit
-            filter: >-
-              -PtestExclude=io.github.alien2003.nightbaseline.screenshots.*,*InteractionSweep*Test,*InteractionReachTest
-    steps:
+    # The same steps as app-tests-unit (YAML anchor), so the shards never drift apart.
+    steps: &app-test-steps
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -262,3 +263,19 @@ jobs:
             app/build/test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # The third shard of the app tests (see app-tests): every class except the screenshot tests and the sweeps. It runs in
+  # quick mode too.
+  app-tests-unit:
+    name: App tests (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: unit and contrast
+            id: unit
+            filter: >-
+              -PtestExclude=io.github.alien2003.nightbaseline.screenshots.*,*InteractionSweep*Test,*InteractionReachTest
+    steps: *app-test-steps

@@ -392,7 +392,18 @@ and `docs/design/tokens.md` is read by tests and the contrast check.
 |---|---|
 | `checks` | `tools/check-language.sh`, `tools/check-leaks.sh`, `tools/design/contrast_check.py docs/design/tokens.md` `tools/check-ripple.sh` and `tools/check-interaction.sh` (5 min) |
 | `build` | `verifyModuleGraph ktlintCheck detekt :app:assembleDebug :app:processReleaseMainManifest`, then the module tests, then a direct check that the merged release manifest has no network permission. On `main` it uploads the debug APK (`nightbaseline-debug-apk`, 2 days); on failure, the reports (7 days) |
-| `app-tests` | `:app:testDebugUnitTest` on a fresh runner; uploads the synthetic screenshots (`screenshots`, 3 days) and, on failure, the reports |
+| `app-tests` | `:app:testDebugUnitTest` in three parallel shards on fresh runners (`screenshots`, `interaction sweeps` in `app-tests`; `unit and contrast` in `app-tests-unit`, the same steps); each uploads its synthetic screenshots (`screenshots-<shard>`, 3 days) and, on failure, the reports |
+
+**Quick mode.** A push whose head commit message contains `[quick]` runs only `checks`, `build` ("Lint, test and
+assemble") and the unit shard; the screenshot and interaction-sweep shards are skipped (a job-level `if:` on
+`github.event.head_commit.message`). Use it for intermediate pushes of a branch while iterating on CI; the last push of
+the branch has a normal message, so the full suite runs on the commit that is reviewed. Pull requests and manual runs
+have no head commit message and always run every shard.
+
+**Network retries** (ADR 0012). The first Gradle invocation of each job is `.github/scripts/gradle-retry.sh help`: it
+retries up to three times, after 30, 90 and 180 s, and only when the output shows a repository or network failure
+(HTTP 408/429/5xx, "was not found in any of the following sources", a reset connection, ...); retries add
+`--refresh-dependencies` so a module recorded as missing is asked for again. Any other failure ends the job at once.
 
 **Memory.** One Robolectric screenshot class peaks at about 4.7 GB RSS with a 2 GB heap (native graphics memory). The
 limits below were set while the repository was private, on hosted runners with about 7 GB of RAM; the standard

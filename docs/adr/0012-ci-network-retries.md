@@ -1,6 +1,6 @@
 # ADR 0012: CI network retries and the Gradle cache
 
-Status: accepted (2026-11-29)
+Status: accepted (2026-11-29); amended 2026-11-29 (round 2: plugin repository order, longer and selective retries)
 
 ## Context
 
@@ -38,3 +38,33 @@ used `gradle/actions/setup-gradle` with its default cache rules (only the defaul
   first invocation.
 - The retry properties are internal to Gradle: a Gradle upgrade must check that the names still exist (this ADR
   records where they were found).
+
+## Round 2 (2026-11-29): the retries did not absorb the plugin failures
+
+Runs still failed in "Resolve the build's plugins (retried)" with
+`Plugin [id: 'org.jetbrains.kotlin.jvm', version: '2.4.21'] was not found in any of the following sources`, after
+searching Google, MavenRepo and Gradle Central Plugin Repository, and every attempt of the script failed the same way
+within seconds of the previous one.
+
+1. **Repository order for plugins.** `pluginManagement` lists `gradlePluginPortal()` first (it serves every plugin
+   marker, the Kotlin and Android ones included, and redirects to Maven Central for artifacts published there), then
+   `google()` limited to the Android and Google groups (so it is never asked for other plugins), then
+   `mavenCentral()`. Before, Maven Central came before the portal, so a 429 from Central was the first answer for
+   every marker; the portal was present all along (the error names it as "Gradle Central Plugin Repository").
+2. **Longer pauses.** The script waits 30, 90 and 180 s between four attempts (about 5 min in total;
+   `GRADLE_RETRY_PAUSES` overrides the list). A 429 window of Maven Central lasts longer than the 30 + 60 s of round 1.
+3. **Retry only what is transient.** The script keeps the output of each attempt and retries only when it shows a
+   repository or network failure: "was not found in any of the following sources", "Could not resolve plugin
+   artifact", "Could not resolve all", "Could not GET / HEAD / download", "Received status code 408 / 429 / 5xx",
+   "Too Many Requests", a reset, refused or timed-out connection, a failed TLS handshake or DNS lookup. A real build
+   failure (a broken script, a compile error in a build file) ends the job at once instead of three minutes later.
+4. **`--refresh-dependencies` on a retry** **[hypothesis: the reason every retry failed at once]**. Gradle records a
+   module that a repository did not serve as missing in its dependency cache; a retry on the same runner reads that
+   record instead of asking again. The retries pass `--refresh-dependencies`, which only the first invocation (`help`,
+   plugins and build-script classpath) pays for.
+5. Quick mode (`[quick]` in the head commit message, `docs/development.md`) skips the two heaviest shards, so a branch
+   that iterates on CI makes fewer requests to the repositories.
+
+Still no new actions and no mirror repository: a third-party mirror would be a new source of the build's jars without
+dependency verification metadata (decision 4).
+
