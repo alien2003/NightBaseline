@@ -466,9 +466,10 @@ private class SectionMemory<K : Any> : SyncMemory() {
 /**
  * Top-level sections in bar order (ADR 0011, kind Tab, relation Section; ADR 0006): every visited section stays
  * composed; a change of [selected] is one event into the host's state machine and runs the Page geometry with the
- * higher bar index as the upper layer, on the Nav spring, whatever triggered it (bar, rail, keyboard, "See all", a
- * gesture back to the first section). Visited sections that are not shown are parked: measured and placed, not drawn,
- * ahead in an invisible layer, with no semantics, input or focus.
+ * section being left as the upper layer ([tabSide]: the two directions are mirror images), on the Nav spring,
+ * whatever triggered it (bar, rail, keyboard, "See all", a gesture back to the first section). Visited sections that
+ * are not shown are parked: measured and placed, not drawn, ahead in an invisible layer, with no semantics, input or
+ * focus.
  *
  * The bar and the rail show the machine's logical section ([nbShownSection]): one value, the target of a spring from
  * its first frame, and the section a back gesture started from until its release commits (ADR 0011 rule N6).
@@ -495,8 +496,7 @@ fun <K : Any> NbSectionHost(
     HostSync(transition, memory, listOf(selected)) { logical ->
         @Suppress("UNCHECKED_CAST")
         val shown = logical.last() as K
-        val upper = order.indexOf(selected) > order.indexOf(shown)
-        NbNavEvent.Go(listOf(selected), NbKind.Tab, toIsUpper = upper, e = side, now = NbClock.nowNanos())
+        NbNavEvent.Go(listOf(selected), NbKind.Tab, toIsUpper = false, e = tabSide(order, shown, selected, side), now = NbClock.nowNanos())
     }
     @Suppress("UNCHECKED_CAST")
     val logicalTop = transition.logical.last() as K
@@ -578,6 +578,21 @@ fun <K : Any> NbSectionHost(
         }
     }
 }
+
+/**
+ * The side the section being left slides out to when the host changes from [shown] to [selected] (ADR 0011 round 8,
+ * item 2): the Tab kind is symmetric, the section being left is always the upper layer and leaves towards the side
+ * opposite the new section's bar position, the new one comes in from a third of the width under it. A change to a
+ * later section and the change back are mirror images frame by frame (round 7 made the higher bar index the upper
+ * layer: a change to the right slid the new section over the old one on the push curve, the change back slid the old
+ * one off on the pop curve, so the two directions moved different layers on different curves).
+ */
+internal fun <K> tabSide(
+    order: List<K>,
+    shown: K,
+    selected: K,
+    side: Int,
+): Int = if (order.indexOf(selected) > order.indexOf(shown)) -side else side
 
 /**
  * Content that changes in place (ADR 0011): with an [order] the values are a sequence (nights, months) and a change

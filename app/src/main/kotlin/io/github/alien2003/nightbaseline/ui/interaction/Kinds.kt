@@ -52,7 +52,10 @@ enum class NbKind(
     /** Push / pop: the upper page slides over the full width, the lower one moves a third and dims. */
     Page(NbPhysics.Nav),
 
-    /** A top-level section switch: the Page geometry with the higher bar index as the upper layer. */
+    /**
+     * A top-level section switch: the Page geometry with the section being left as the upper layer, leaving away from
+     * the new section's bar side, so both directions are mirror images (round 8).
+     */
     Tab(NbPhysics.Nav),
 
     /** Previous / next in a sequence: both pages slide by the full width. */

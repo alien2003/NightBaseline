@@ -388,6 +388,8 @@ data class NbFrame(
     val gesture: Boolean,
     /** Frame time of the host's clock, ns (from the drawn layer). */
     val width: Float,
+    /** The key drawn on top in this frame (null where a host reports no z order). */
+    val upper: Any? = null,
 )
 
 /**

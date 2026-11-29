@@ -282,7 +282,19 @@ class NbTransition internal constructor(
         val away = if (m.q > m.toward || (m.q == m.toward && m.home > m.toward)) 1f else -1f
         val left = m.keyAt(m.toward + away)
         sink(
-            NbFrame(hostId, m.kind, m.kind.spring, m.reportedP, reached, left, poseOf(reached, width), poseOf(left, width), gesture, width),
+            NbFrame(
+                hostId,
+                m.kind,
+                m.kind.spring,
+                m.reportedP,
+                reached,
+                left,
+                poseOf(reached, width),
+                poseOf(left, width),
+                gesture,
+                width,
+                upper = NbNavReducer.layerKeys(m).lastOrNull(),
+            ),
         )
     }
 }
