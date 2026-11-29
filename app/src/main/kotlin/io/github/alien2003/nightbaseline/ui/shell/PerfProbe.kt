@@ -2,6 +2,8 @@ package io.github.alien2003.nightbaseline.ui.shell
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 
 /**
  * Counting hooks for the cost tests (`TabSwitchCostTest`): how often a screen or row body runs (composition or
@@ -24,4 +26,18 @@ object PerfProbe {
 @NonRestartableComposable
 fun CountComposition(name: String) {
     PerfProbe.sink?.invoke(name)
+}
+
+/**
+ * Counts every measure pass of the element it modifies under [name] (`"measure:" + name`); nothing is added unless a
+ * test installed a [PerfProbe.sink] before the element was composed.
+ */
+fun Modifier.countMeasure(name: String): Modifier {
+    if (PerfProbe.sink == null) return this
+    val hit = "measure:$name"
+    return layout { measurable, constraints ->
+        PerfProbe.hit(hit)
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
 }

@@ -868,33 +868,39 @@ private fun SettingsDestination(
     // In two panes the detail pane has its own structural stack (About -> Licenses), so the route's root is the list.
     val paned = layout.twoPanes && layout.mode != LayoutMode.Tabletop && layout.mode != LayoutMode.Glance
     val root = rootPage?.takeIf { it != SettingsPage.Main && !paned }
-    val back: () -> Unit = { if (page == root || !vm.back()) navController.nbPop() }
+    val currentPage by rememberUpdatedState(page)
+    val currentRoot by rememberUpdatedState(root)
+    // Remembered (ADR 0011 round 8, item 1): a page change (a push, a pop, a back gesture's commit) recomposes
+    // nothing of the pages that take these actions; Back reads the page shown when it runs.
+    val actions =
+        remember(vm, navController, system) {
+            SettingsActions(
+                onOpenPage = vm::openPage,
+                onSelectSection = vm::selectSection,
+                onBack = { if (currentPage == currentRoot || !vm.back()) navController.nbPop() },
+                onPickSource = vm::pickSource,
+                onConfirmSource = vm::confirmSource,
+                onCancelSource = vm::cancelSource,
+                onOpenHealthConnect = system::openHealthConnect,
+                onInstallHealthConnect = system::openStore,
+                onCheckSources = vm::checkSources,
+                onSetupAgain = vm::askSetupAgain,
+                onRequestNotifications = { system.requestNotifications { vm.refresh() } },
+                onOpenNotificationSettings = system::openNotificationSettings,
+                onNotifyResults = vm::setNotifyResults,
+                onNotifyProblems = vm::setNotifyProblems,
+                onSensitivity = vm::setSensitivity,
+                onTheme = vm::setTheme,
+                onGlass = vm::setGlass,
+            )
+        }
     state?.let { s ->
         // The page comes straight from the ViewModel: what is shown and what Back closes are the same page. The
         // screen draws its sub-pages as a framework stack (ADR 0011).
         SettingsScreen(
             s.copy(glassReason = reason, page = page),
             layout,
-            actions =
-                SettingsActions(
-                    onOpenPage = vm::openPage,
-                    onSelectSection = vm::selectSection,
-                    onBack = back,
-                    onPickSource = vm::pickSource,
-                    onConfirmSource = vm::confirmSource,
-                    onCancelSource = vm::cancelSource,
-                    onOpenHealthConnect = system::openHealthConnect,
-                    onInstallHealthConnect = system::openStore,
-                    onCheckSources = vm::checkSources,
-                    onSetupAgain = vm::askSetupAgain,
-                    onRequestNotifications = { system.requestNotifications { vm.refresh() } },
-                    onOpenNotificationSettings = system::openNotificationSettings,
-                    onNotifyResults = vm::setNotifyResults,
-                    onNotifyProblems = vm::setNotifyProblems,
-                    onSensitivity = vm::setSensitivity,
-                    onTheme = vm::setTheme,
-                    onGlass = vm::setGlass,
-                ),
+            actions = actions,
             onSelectTab = onSelectTab,
             onMore = onMore,
             scroll = scroll,

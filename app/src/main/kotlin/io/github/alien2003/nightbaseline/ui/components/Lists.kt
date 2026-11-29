@@ -51,6 +51,7 @@ import io.github.alien2003.nightbaseline.ui.model.NightUi
 import io.github.alien2003.nightbaseline.ui.model.StatusTone
 import io.github.alien2003.nightbaseline.ui.model.rememberUiText
 import io.github.alien2003.nightbaseline.ui.shell.CountComposition
+import io.github.alien2003.nightbaseline.ui.shell.countMeasure
 import io.github.alien2003.nightbaseline.ui.theme.NbControlDimens
 import io.github.alien2003.nightbaseline.ui.theme.NbControlType
 import io.github.alien2003.nightbaseline.ui.theme.NbDimens
@@ -574,6 +575,7 @@ fun SettingsRow(
     showDivider: Boolean = false,
     forced: ForcedInteraction? = null,
 ) {
+    CountComposition("SettingsRow")
     val colors = NbTheme.colors
     val controls = NbTheme.controls
     val haptic = rememberToggleHaptic()
@@ -592,7 +594,7 @@ fun SettingsRow(
         } else {
             onClick
         }
-    Column(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth().countMeasure("SettingsRow")) {
         if (showDivider) NbHairline()
         Row(
             Modifier

@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -57,6 +58,7 @@ import io.github.alien2003.nightbaseline.ui.layout.LayoutMode
 import io.github.alien2003.nightbaseline.ui.layout.LayoutSpec
 import io.github.alien2003.nightbaseline.ui.model.rememberUiText
 import io.github.alien2003.nightbaseline.ui.shell.CountComposition
+import io.github.alien2003.nightbaseline.ui.shell.countMeasure
 import io.github.alien2003.nightbaseline.ui.theme.NbDimens
 import io.github.alien2003.nightbaseline.ui.theme.NbSpace
 import io.github.alien2003.nightbaseline.ui.theme.NbTheme
@@ -181,8 +183,15 @@ private fun SinglePanePages(
     scrolls: PageScrolls,
     onSelectTab: (TopLevel) -> Unit,
 ) {
+    // ADR 0011 round 8 (item 1): what a page draws does not depend on which page is shown, so a push, a pop or a
+    // back gesture's commit (the page changes in the ViewModel) recomposes nothing of the pages: the list revealed by
+    // a pop shows exactly what it parked. The shown page is read only by the back button's click.
+    val pagesState = state.copy(page = SettingsPage.Main)
+    val shownPage by rememberUpdatedState(page)
+    val currentActions by rememberUpdatedState(actions)
     NbStackHost(stack = stack, key = { it }, onBack = actions.onBack, id = "settings") { shown ->
         val scroll = scrolls.of(shown)
+        val onBack = remember(shown) { if (shown == SettingsPage.Main) null else ({ if (shown == shownPage) currentActions.onBack() }) }
         ShellPage(
             layout = layout,
             tab = TopLevel.Settings,
@@ -190,11 +199,11 @@ private fun SinglePanePages(
             scroll = scroll,
             onSelectTab = onSelectTab,
             // The root of the stack shows the bar (the list) or the back button of a pushed route.
-            onBack = if (shown == SettingsPage.Main) null else ({ if (shown == page) actions.onBack() }),
+            onBack = onBack,
             column = titleColumn(layout),
         ) { padding ->
             SinglePaneColumn(layout, padding, scroll) {
-                PageContent(state, actions, shown, inlineSensitivity(layout))
+                PageContent(pagesState, actions, shown, inlineSensitivity(layout))
             }
         }
     }
@@ -246,6 +255,7 @@ private fun MainGroups(
     actions: SettingsActions,
     inlineSensitivity: Boolean,
 ) {
+    CountComposition("SettingsMainGroups")
     SourceGroup(state, actions)
     NotificationsGroup(state, actions)
     if (inlineSensitivity) {
@@ -286,7 +296,7 @@ private fun SinglePaneColumn(
 @Composable
 private fun SettingsContainer(content: @Composable () -> Unit) {
     Column(
-        Modifier.widthIn(max = NbDimens.textMax).fillMaxWidth(),
+        Modifier.widthIn(max = NbDimens.textMax).fillMaxWidth().countMeasure("SettingsContainer"),
         verticalArrangement = Arrangement.spacedBy(NbDimens.cardGap),
     ) { content() }
 }
