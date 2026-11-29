@@ -191,12 +191,16 @@ class CardAlignmentTest(
             RuntimeEnvironment
                 .getApplication()
                 .resources.displayMetrics.density
+        val window = compose.onRoot().fetchSemanticsNode().boundsInRoot
         val all =
             compose
                 .onAllNodes(hasTestTag(CARD_TAG), useUnmergedTree = true)
                 .fetchSemanticsNodes()
-                // On screen only: the page below the top of a stack is composed and measured ahead but not placed.
-                .filter { it.layoutInfo.isPlaced }
+                // On screen only: the page below the top of a stack is composed and measured ahead but not placed, and
+                // a parked modal panel (ModalHost prewarm, round 9: the Metric page's explainer) stays placed with its
+                // layers but far outside the window, undrawn and without semantics. Cards below the fold of a scroll
+                // container are already clipped to nothing by the container.
+                .filter { it.layoutInfo.isPlaced && it.boundsInRoot.overlaps(window) }
                 .map { it.boundsInRoot.let { r -> Rect(r.left / density, r.top / density, r.right / density, r.bottom / density) } }
                 .filter { it.width > 1f && it.height > 1f }
         // Cards drawn inside another card (a summary inside a preview card, ...) are not part of the column.
