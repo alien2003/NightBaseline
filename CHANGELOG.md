@@ -10,6 +10,11 @@ section are absolute ([docs/development.md](docs/development.md#releases)).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-11-29
+
+Polish update: tabs move the same way in both directions, pages open with their content, and the first uses after
+starting the app are as smooth as later ones.
+
 ### Changed
 
 - **Switching tabs moves the same way in both directions.** Going to the next tab and coming back are now mirror
@@ -19,14 +24,18 @@ section are absolute ([docs/development.md](docs/development.md#releases)).
 
 ### Fixed
 
-- **Going back from a Settings page (for example Sensitivity) no longer lags.** The Settings list underneath is ready
-  and is no longer rebuilt when the back swipe or Back finishes.
-- **The first "How your usual range works" sheet after starting the app opens smoothly**, like every later one.
-- **A back swipe from the screen edge on a night no longer sometimes jumps to another night.**
-- **The "How your usual range works" sheet on a measurement's page opens smoothly the first time too.** Before, its
-  first opening after starting the app stuttered.
+- **Going back from a Settings page (for example Sensitivity) lags less.** The Settings list underneath is ready and
+  is no longer rebuilt when the back swipe or Back finishes.
+- **The first "How your usual range works" sheet after starting the app opens smoothly**, like every later one, on
+  Home and on a measurement's page.
 - **A measurement opened from the home screen right after starting the app shows its values at once** instead of an
   outline that fills in after the page has arrived.
+- **A back swipe from the screen edge on a night no longer sometimes jumps to another night.**
+
+### Known issues
+
+- The back swipe from a Settings page (Sensitivity, About) can still feel slightly heavier than from a night.
+- During a back swipe the page edge can trail the finger by a few pixels.
 
 ## [0.1.2] - 2026-11-28
 
@@ -286,7 +295,8 @@ a medical device.
 - Release APKs are signed with one release key; certificate SHA-256
   `26:EC:1D:EC:35:93:AD:CE:D2:68:BB:64:1E:CB:74:7B:2E:8B:15:42:D5:66:24:78:20:2F:E0:C6:B1:F4:D3:77`.
 
-[Unreleased]: https://github.com/alien2003/NightBaseline/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/alien2003/NightBaseline/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/alien2003/NightBaseline/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/alien2003/NightBaseline/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/alien2003/NightBaseline/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/alien2003/NightBaseline/releases/tag/v0.1.0
