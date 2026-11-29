@@ -619,6 +619,60 @@ frame (measurement 10 open).
 
 **T6 CI.** ADR 0012 (Gradle's network retries, a retried first invocation, the cache scope).
 
+### Round 9 (2026-11-29): what is still cold after launch
+
+Measured on the emulator at round 8 (nb-phone, debug build, 6 fresh processes): the first "How the range works"
+sheet on a Metric page opened in 237 ms against 80 warm (second app frame 156 to 208 ms, worst 215 to 354 ms); the
+first Metric push after launch slid in as the skeleton, its content about 250 ms after the settle; the Settings
+sub-pages' back gesture drew its first frames slower than Night's. Diagnosed this round with `dumpsys gfxinfo
+framestats` and `atrace` (gfx, view) on nb-phone, debug build, 5 fresh processes per number.
+
+**Item 1, the first sheet.** Two causes. (a) The sheet that was measured is the Metric page's own explainer host, which
+round 8 did not park (only the app's host was): its first open composed, measured and drew the whole sheet in the open
+frame. The Metric host now parks its panel too, once the page's own push has settled (`NbLayerCap.hostMoving`: the
+warm-up never lands in a frame of the push), and `rememberNbPanelScrollState` reads the open in its effect, not in the
+composition (keyed on `target`, the parked panel recomposed in its open frame). (b) With the panel parked the user
+interface thread did almost nothing in the open frame, but the render thread compiled shader programs in the open's
+frames (`shader_compile` under TextureOp, FillRectOp, FillRRectOp and EllipticalRRectOp, about 240 ms): the round 8
+warm-up drew two frames of the rest pose into an offscreen buffer at 1/100 alpha, which takes other draw paths than the
+open's frames (the scrim below full alpha, the glass composited on screen, the page behind the glass scaled down
+unevenly so its round corners become elliptical). The warm-up now draws an open's pose on the way and its rest, each
+offscreen and on screen through a one-pixel rectangular clip (a scissor changes no program; one pixel for two frames is
+not visible), plus a few elliptical, scaled and top-only rounded rectangles, opaque and translucent, with a solid
+colour and a gradient, in the offscreen frames (`PREWARM_POSES`, `warmRoundRects`). Trace of the first open after the
+fix: one FillRectOp (3 ms) and one EllipticalRRectOp (8 ms) compile left, against TextureOp 71 ms, FillRectOp 42 ms,
+FillRRectOp 7 ms and EllipticalRRectOp 117 ms before. Frames (5 fresh processes): first three frames of the open 22 to
+35 ms (round 8: 50, then 183 to 218); worst frame 114 to 134 ms against a warm open's 84 to 134 ms in the same
+processes (round 8: 199 to 322 ms). The criterion "worst first-open frame within max(1.5 x warm worst, 2 frame
+periods)" holds in 4 of 5 processes paired with their own warm open (the fifth: 134 against 1.5 x 84 = 126) and in
+5 of 5 against the median warm worst (100 ms). Tests (`NavRound9Test`): the first open on a Metric page composes and
+measures nothing of the sheet and nothing is composed in a frame of the push (fails without the Metric prewarm: "the
+Metric page parks its explainer once at rest"; without the effect change: 3 compositions against 2 in the open frame;
+without the wait for the settle: a composition in frame 14 of the push); the warm-up draws an open's pose on screen
+(fails with round 8's poses: `[offscreen 1.0, offscreen 1.0]`). The rounded-rectangle warm-up is verified on the
+emulator only (the trace above). [HYPOTHESIS: on the phone these compiles happen once per install, not per process:
+the emulator's GL driver keeps no shader cache (`code_cache` stays empty), a phone's driver normally does.]
+
+**Item 2, the first Metric push.** Home now builds the states of the Metric pages its rows open whenever it shows new
+data (`MetricDetailViewModel.prefetchHome`, on the compute dispatcher, one night evaluation shared by all metrics), so
+the first push finds its state in `AppData.screens` instead of waiting for the tap's own prefetch. Test
+(`NavRound9Test`): after Home is shown and with every later read held, the first push shows the page's content (the
+period selector) in its first frame; fails without the call ("Home built the state of its row's Metric page ahead").
+The Metric screen code was already in the baseline profile (`io/github/alien2003/nightbaseline/**`); the debug build
+measured here does not use it (debuggable). Not fixed: the first push still compiles its own shader programs on the
+emulator (TextureOp, three FillRectOp, two CircularRRectOp, about 150 ms on the render thread over its first frames:
+first frames 225 to 284 ms against about 200 before). [HYPOTHESIS: as above, once per install on a phone.]
+
+**Item 3, the Settings sub-pages' back gesture.** Not fixed. The gesture's first two frames are render-thread bound:
+`Choreographer#doFrame` waits in `postAndWait` for the previous frame (UI 21 to 37 ms, of which 15 to 32 ms waiting),
+the render thread takes 33 to 38 ms against 15 to 17 ms for Night's pop, and in About's case it spends 17 to 19 ms in
+the first op's `onPrepare` (AtlasTextOp or CircularRRectOp: glyphs and software path masks of the revealed Settings
+list prepared again) plus about 80 texture uploads per frame. The composition and measure of the gesture stay at zero
+(`SettingsGestureCostTest`). Rejected: snapping page translations to whole pixels (no change in the same trace). The
+cost repeats on every About pop that follows a scroll of the list, not only the first. [HYPOTHESIS: the About and
+Sensitivity pages' text evicts the list's glyphs and masks from Skia's atlases; a fix would keep the list's draws
+cheaper (fewer path-drawn shapes) rather than warm them.]
+
 ### Enforcement
 
 - Navigation: `NavMachineTest` (reducer properties over random event sequences), `NavFramesTest` (frames of the open

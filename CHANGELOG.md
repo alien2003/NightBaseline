@@ -23,6 +23,10 @@ section are absolute ([docs/development.md](docs/development.md#releases)).
   and is no longer rebuilt when the back swipe or Back finishes.
 - **The first "How your usual range works" sheet after starting the app opens smoothly**, like every later one.
 - **A back swipe from the screen edge on a night no longer sometimes jumps to another night.**
+- **The "How your usual range works" sheet on a measurement's page opens smoothly the first time too.** Before, its
+  first opening after starting the app stuttered.
+- **A measurement opened from the home screen right after starting the app shows its values at once** instead of an
+  outline that fills in after the page has arrived.
 
 ## [0.1.2] - 2026-11-28
 

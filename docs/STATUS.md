@@ -32,6 +32,17 @@ Live project state. A new session starts here. Updated after every step. Last fu
   split width, theme, rotation; frames: scroll 0.71 % janky, tab switch 3.6 %.
 
 ## In progress
+- Round 9 of ADR 0011 (2026-11-29, on top of wip/polish fe8e568), cold-start costs measured on the emulator: (1) the
+  first explainer sheet on a Metric page: the page's own host is now parked after its push settles (it composed and
+  measured the sheet in the open frame), the panel's scroll reset no longer recomposes it on open, and the warm-up draws
+  an open's poses offscreen and on screen through one pixel plus the rounded-rectangle variants the glass draws, so the
+  open no longer compiles shader programs in its first frames (emulator, 5 fresh processes: first frames 22 to 35 ms,
+  worst 114 to 134 ms against 84 to 134 warm; round 8: 183 to 218 and 199 to 322); (2) Home prefetches the Metric
+  states of its rows, so the first push shows content from its first frame (the push's own shader compiles on the
+  emulator remain, HYPOTHESIS: once per install on a phone); (3) the Settings sub-pages' back gesture: diagnosed as
+  render-thread bound (glyph and path-mask preparation of the revealed list, 33 to 38 ms against 15 to 17 on Night),
+  not fixed. Tests: `NavRound9Test` (each part shown to fail without its fix) and the unit shard; sweeps and
+  screenshots in CI. Not felt on the phone (ask).
 - Round 8 of ADR 0011 (2026-11-29, on top of main = 0.1.2), the owner's feedback on 0.1.2 and open items: (T1) a
   Settings sub-page's back gesture no longer recomposes the list at its commit (the start frames already composed
   nothing; the felt lag is HYPOTHESIS: this commit work plus the parked list's first draw); (T2) tab changes are mirror
