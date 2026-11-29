@@ -32,6 +32,14 @@ Live project state. A new session starts here. Updated after every step. Last fu
   split width, theme, rotation; frames: scroll 0.71 % janky, tab switch 3.6 %.
 
 ## In progress
+- ADR 0013 (2026-11-29, branch `wip/foldable-layout` on 0.1.3): one split layout family for the half-open book, the
+  open inner screen and tablets (owner: "open and half-open should be the same, like half-open"). Book, Medium,
+  Expanded, Large and ExtraLarge all show the half-open two-pane arrangement with the icon rail; the split line is the
+  hinge, or `96 + 0.42 * (w - 96)` dp capped at a 400 dp start pane (692 dp open screen: 346, where the hinge is).
+  Tabletop, WideShort and phone windows unchanged. Before/after table: `docs/design/layouts.md` 3.4. Verified in CI
+  only (resolver tests, `LargeScreenScreenshotsTest` images looked at); **not yet checked on the phone** (open flat,
+  half-open, rotate; needs the owner's permission). CI: plugin portal first and longer, selective retries
+  (ADR 0012 round 2), quick mode `[quick]` (`docs/development.md`).
 - Round 9 of ADR 0011 (2026-11-29, on top of wip/polish fe8e568), cold-start costs measured on the emulator: (1) the
   first explainer sheet on a Metric page: the page's own host is now parked after its push settles (it composed and
   measured the sheet in the open frame), the panel's scroll reset no longer recomposes it on open, and the warm-up draws

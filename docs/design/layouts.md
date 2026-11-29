@@ -1,6 +1,7 @@
 # Layouts per window size, posture and input
 
-Status: design, stage 3 (before code). Date: 2026-11-25.
+Status: design, stage 3 (before code). Date: 2026-11-25. Amended 2026-11-29 by ADR 0013 (one split layout family:
+sections 3.2-3.4, 4.2, 5, 7, 9, 11).
 Inputs: `docs/research/large-screens.md` (APIs, versions, breakpoints, quality tiers),
 `docs/research/design-coloros17.md` and ADR 0003 (glass shell, floating navigation, Haze blur),
 `docs/research/analogs.md` (how ranges and deviations are shown), measurements of the owner's system apps on the
@@ -118,14 +119,14 @@ current display. How TENT appears to apps (outer or inner display, which `Foldin
 |---|---|---|---|---|
 | 1 | `Glance` | `min(w, h) < 320` or (`w < 400` and `h < 480`) | none; "More" button opens a glass sheet with sections | 1, glance content |
 | 2 | `Tabletop` | separating horizontal fold and `h >= 480` | floating bottom bar in the lower half | top half: view, bottom half: controls |
-| 3 | `Book` | separating vertical fold and `w >= 600` | floating rail, icons only (labels as content description and tooltip; review round 1, integration) | 2, split exactly at the fold |
+| 3 | `Book` | separating vertical fold and `w >= 600` | floating rail, icons only (labels as content description and tooltip; review round 1, integration) | 2, split exactly at the fold (split family, 3.3) |
 | 4 | `CompactShort` | `w < 600` and `h < 480` | floating bar, hides on scroll down | 1 |
 | 5 | `Compact` | `w < 600` | floating bottom bar | 1 |
 | 6 | `WideShort` | `w >= 600` and `h < 480` | floating rail (icons only) | 1 or 2 (side by side, no vertical stacking) |
-| 7 | `Medium` | `600 <= w < 840` | floating rail | 1 (grid / reflow), 2 only if the pane minimums fit |
-| 8 | `Expanded` | `840 <= w < 1200` | floating rail | 2 (list-detail) |
-| 9 | `Large` | `1200 <= w < 1600` | floating rail with labels | 2 + optional supporting pane |
-| 10 | `ExtraLarge` | `w >= 1600` | floating rail with labels | 3, whole layout centered, max 1600 dp |
+| 7 | `Medium` | `600 <= w < 840` | floating rail, icons only (ADR 0013) | 2, split at the fixed proportion (split family, 3.3) |
+| 8 | `Expanded` | `840 <= w < 1200` | floating rail, icons only | 2, split at the fixed proportion |
+| 9 | `Large` | `1200 <= w < 1600` | floating rail, icons only | 2, split at the fixed proportion (start pane content max 400) |
+| 10 | `ExtraLarge` | `w >= 1600` | floating rail, icons only | 2, split at the fixed proportion (start pane content max 400) |
 
 Breakpoints are the Material ones from `large-screens.md` section 2 (width 600 / 840 / 1200 / 1600; height 480 / 900)
 **[from official documentation]**. Height `Expanded` (>= 900) only changes chart heights and whether the Home history
@@ -148,19 +149,59 @@ strip is shown expanded; it does not create its own mode.
 | `supportingPane` | 320 dp | Large/XL "Recent nights" pane |
 | `railArea` | 96 dp | floating rail 72 dp + 12 dp start offset + 12 dp clearance |
 
-**Two-pane rule.** Two panes are used only when
-`w - railArea - 2*gutter - paneSpacer >= listPaneMin*s + detailPaneMin*s`, where
-`s = clamp(fontScale, 1.0, 1.5)`. Otherwise the layout falls back to its single-pane form. This is implemented by
-customising the directive: `calculatePaneScaffoldDirective(adaptiveInfo).copy(maxHorizontalPartitions = if (twoPanes)
-2 else 1, horizontalPartitionSpacerSize = paneSpacer)`. In `Book` mode two panes are always used and the split is
-the fold, regardless of the rule (the hinge forces it), with content inside each half reflowing.
+**The split family (ADR 0013).** `Book`, `Medium`, `Expanded`, `Large` and `ExtraLarge` are one layout family: every
+screen shows the same two panes with the same content (the arrangement the half-open book had before ADR 0013) and
+the same icon rail; the members differ only in where the split line is (`LayoutSpec.split`):
 
-Worked examples (owner's inner screen, see section 9): at 520 dpi the window is about 692 dp wide -> `Medium`;
-`692 - 96 - 48 - 16 = 532 < 680` -> single pane. At the 378 dpi override it is about 951 dp -> `Expanded`;
-`951 - 96 - 48 - 24 = 783`, which fits two panes at font scale 1.0 (needs 680) but not at the owner's font scale
-1.35 (needs `680 * 1.35 = 918`). So with the owner's own font scale the 951 dp window shows the Medium-style single
-wide pane in History and Home; this is intended (no cramped panes) and is covered by screenshot tests. Two panes
-appear on the owner's phone in Book posture (forced by the hinge) and on any window >= about 1110 dp at font 1.35.
+- a separating vertical fold (`Book`): the hinge, from `FoldingFeature.bounds` (centre; the occluded width when
+  `occlusionType == FULL`);
+- otherwise: `railArea + 0.42 * (w - railArea)`, at most `railArea + gutter + 400 + 12` (the start pane's content is
+  never wider than `listPaneMax`; extra width goes to the detail pane).
+
+The start pane ends 12 dp before the line, the end pane starts 12 dp after it (plus the occluded width of a hinge), and
+no control may sit on the line +- 12 dp (checked by `LargeScreenScreenshotsTest` and `IntegratedScreenshotsTest`). A
+FLAT, non-separating crease is not a split line (6.3). `twoPanes` is true exactly in the split family; WideShort keeps
+its own side-by-side columns, Tabletop its top/bottom halves. The former two-pane rule
+(`w - railArea - 2*gutter - paneSpacer >= (listPaneMin + detailPaneMin) * clamp(fontScale, 1, 1.5)`) is gone: on the
+owner's open inner screen it never held (692 dp: 532 < 680; 951 dp at font 1.35: 783 < 918), which made the open
+screen show less than the half-open one.
+
+Worked examples: owner's inner screen at 520 dpi, 692 dp: `96 + 0.42 * 596 = 346.3` (the half-open hinge is at 346);
+at the 378 dpi override, 951 dp: 455 (hinge 475); tablet portrait 800 dp: 392; small tablet 1024 dp: 486; tablet
+landscape 1280 dp and desktop 1600 dp (gutter 32): capped at 540.
+
+### 3.4 What each screen shows: half-open, open and tablet (before and after ADR 0013)
+
+Before (0.1.3). Owner's inner screen 692 x 763 dp (520 dpi); tablet 800 x 1280 / 1280 x 800 dp (320 dpi); font 1.0
+unless noted. "Rail" = labelled rail (icon + label), "icon rail" = icons only.
+
+| Screen | Half-open (Book) | Open, flat (Medium; 951 dp: Expanded) | Tablet portrait (Medium) | Tablet landscape (Large) |
+|---|---|---|---|---|
+| Navigation | icon rail | rail | rail | wide labelled rail |
+| Home | 2 panes at the hinge: summary, tiles and recent nights / the selected measurement's detail (chart, range, explanation) | 1 centred column, 2 tile columns, no detail pane (951 dp: 2 panes at font 1.0, 1 pane at the owner's 1.35) | 1 centred column, 2 tile columns | 3 panes: list 360, detail, "Recent nights" 320 |
+| History | 2 panes at the hinge: list or calendar / the selected night | 1 pane; calendar with the selected night below it | 1 pane, as open | 2 panes: list 400 / night |
+| Night detail (pushed) | 2 halves: the night block / the measurements | 1 centred column | 1 centred column | 1 centred column |
+| Metric detail (pushed) | 2 halves: header, period, chart / summary, stats, explanation | 1 wide column (header beside stats, chart, summary beside cards) | 1 wide column | 1 wide column |
+| Settings | 2 panes at the hinge: sections / the section's content | 1 centred column, Sensitivity inline | 1 centred column | 2 panes: sections 320 / content |
+
+Why the half-open book was richer: `Book` forced two panes regardless of the two-pane rule (the hinge decides), and
+the rule failed on the open screen, so the flat, larger window lost the detail panes and the split pushed pages.
+
+After (ADR 0013): every column of the table above is the half-open column, the split line moving as in 3.3.
+
+| Screen | Half-open (Book) | Open, flat | Tablet portrait | Tablet landscape |
+|---|---|---|---|---|
+| Split line | the hinge (346 dp) | 346 dp (951 dp: 455) | 392 dp | 540 dp |
+| Navigation | icon rail | icon rail | icon rail | icon rail |
+| Home | summary, tiles, recent nights / selected measurement's detail | same | same | same |
+| History | list or calendar / selected night | same | same | same |
+| Night detail | night block / measurements | same | same | same |
+| Metric detail | header, period, chart / summary, stats, explanation | same | same | same |
+| Settings | sections / section content | same | same | same |
+
+Tabletop (horizontal separating fold) keeps its own top/bottom arrangement (5.x Tabletop entries, 6.4): the stacked
+halves put every control under the fingers in the lower half, and a left/right split would put the bar across the
+hinge. Phone windows, WideShort and Glance are unchanged.
 
 ---
 
@@ -186,14 +227,13 @@ icons 24-33 dp; item hit areas 70-97 x 48-66 dp; the bar's hosting area is 88-12
 | Behaviour | always visible in `Compact`; in `CompactShort` slides away on scroll down and returns on scroll up or when focus/TalkBack moves to it |
 | Fold rule | the bar is never centered across a vertical fold (`Book` uses the rail, 4.2) |
 
-### 4.2 Floating rail (Medium, Expanded, WideShort, Book)
+### 4.2 Floating rail (WideShort and the split family: Book, Medium, Expanded, Large, ExtraLarge)
 
 | Property | Value |
 |---|---|
 | Shape | vertical pill, 72 dp wide, `material.glass.rail` (fallback `material.solid.bar`), same rim as the bar |
 | Position | start edge + 12 dp (plus start system inset / cutout), vertically centered in the area below the top bar |
-| Items | icon + label below (medium, expanded; labels wrap to 2 lines at large font and the rail grows, scrolling if taller than the window); `WideShort` and `Book`: icon only, label in tooltip and content description (a labelled rail grows with its labels, about 94 dp at font 1.0 and more at 2.0, and would leave the book start half too narrow for the list) |
-| Large / XL | widens to a labelled pill (icon + label side by side, about 180 dp), same position |
+| Items | icon only, label in tooltip and content description, in `WideShort` and the whole split family (ADR 0013; a labelled rail grows with its labels, about 94 dp at font 1.0 and more at 2.0, and would leave the start pane of the 692 dp screen too narrow for the list) |
 | Content | panes start after `railArea` (96 dp); content never scrolls under the rail |
 
 **Deviations from `NavigationSuiteScaffold` defaults** (which choose a bottom bar when *width or height* is compact):
@@ -222,6 +262,11 @@ placed in the end pane (never across the fold).
 ---
 
 ## 5. Screens per mode
+
+**ADR 0013:** `Medium`, `Expanded`, `Large` and `ExtraLarge` now render the **Book** arrangement of every screen below,
+split at the split line of 3.3 instead of the hinge. Their own entries in this section describe the layouts before
+ADR 0013 (the "before" column of 3.4) and are kept as history; `Book`, `Tabletop`, `WideShort`, `Compact`,
+`CompactShort` and `Glance` are current.
 
 Legend for wireframes: `[ ]` solid card, `( )` glass shell element, `|||` range band, `*` last night's value marker,
 `^`/`v` "higher"/"lower than usual" triangle (always with a text label, never color alone), `o` within (filled
@@ -554,13 +599,13 @@ per `large-screens.md` section 7. No vendor cover-screen widget metadata.
 | Very short height | any w x < 480 | CompactShort / WideShort; < 320 -> Glance | no large titles, bar hides on scroll, sheets become dialogs when `w >= 600`, charts min 160 dp tall else replaced by text summary + sparkline |
 | Split screen, phone | ~ 412 x 430 | CompactShort | as above |
 | Split screen, inner screen | ~ 346 x 763 (520 dpi) or 475 x 1050 (378 dpi) | Compact | same as the outer screen layout |
-| Split screen, tablet | ~ 640 x 800 | Medium | |
+| Split screen, tablet | ~ 640 x 800 | Medium | split family (ADR 0013), line at 324 dp |
 | Freeform tiny window | 220-400 x 220-480 | Glance | min window 220 x 220 dp declared; content scrolls, nothing clips |
 | Freeform resizing | continuous | any | layout recomputed on every size; state kept (section 8); no reload, no flicker |
-| Tablet portrait | 800 x 1280 | Medium, height expanded | 2-column metric grid, taller chart; History single pane with reflow; Settings centered column |
-| Tablet landscape | 1280 x 800 | Large | list-detail (the supporting pane needs about 1400 dp, 5.1) |
-| Small tablet landscape | 1024 x 640 | Expanded | list-detail |
-| Desktop / Chromebook | 1600 x 900 | ExtraLarge | centered 1600, mouse + keyboard first-class |
+| Tablet portrait | 800 x 1280 | Medium, height expanded | split family (ADR 0013): the half-open book arrangement, line at 392 dp, taller chart |
+| Tablet landscape | 1280 x 800 | Large | split family, line at 540 dp (start pane content 400) |
+| Small tablet landscape | 1024 x 640 | Expanded | split family, line at 486 dp |
+| Desktop / Chromebook | 1600 x 900 | ExtraLarge | split family, line at 540 dp; mouse + keyboard first-class |
 | Phone landscape | 915 x 412 | WideShort | rail (deviation 1, section 4.2) |
 
 ---
@@ -623,8 +668,8 @@ OPPO book foldable, Android 17, ColorOS 17.0 **[verified, STATUS.md / env.txt]**
 |---|---|---|---|---|
 | Outer, CLOSED | 1140 x 2616 | 378 (override) | 482 x 1107 | Compact |
 | Outer, landscape | 2616 x 1140 | 378 | 1107 x 482 | Expanded width, height medium (just above 480): Expanded layout with short-height chart rules **[hypothesis: actual window height after insets may fall under 480 -> WideShort; both are tested]** |
-| Inner, OPENED flat | 2248 x 2480 | 520 physical | 692 x 763 | Medium (+ non-separating vertical fold at x ~ 346 **[hypothesis: whether ColorOS reports a FoldingFeature when flat]**) |
-| Inner, OPENED flat | 2248 x 2480 | 378 if overridden | 951 x 1050 | Expanded (falls back to one pane at font 1.35, section 3.3) |
+| Inner, OPENED flat | 2248 x 2480 | 520 physical | 692 x 763 | Medium, split family: line at 346 dp, as the half-open hinge (+ non-separating vertical fold at x ~ 346 **[hypothesis: whether ColorOS reports a FoldingFeature when flat]**) |
+| Inner, OPENED flat | 2248 x 2480 | 378 if overridden | 951 x 1050 | Expanded, split family: line at 455 dp, at every font scale |
 | Inner, HALF_OPENED, held as a book | as above | 520 / 378 | 692 x 763 / 951 x 1050 | Book (halves 346 / 475) |
 | Inner, HALF_OPENED, held landscape on a table | rotated | 520 / 378 | 763 x 692 / 1050 x 951 | Tabletop (halves ~346 / ~475 tall) |
 | Inner, split screen | | 520 / 378 | ~346 x 763 / ~475 x 1050 | Compact |
@@ -721,6 +766,11 @@ Dimensions to combine (from the owner's requirements): screen and state x theme 
 x font scale (1.0, 1.35, 2.0) x material (glass, fallback) x device above. The full product is too large to render
 on every build, so:
 - **Full combination** on `owner-outer`, `owner-inner`, `owner-tabletop`, `flip-cover-square`, `tablet-land`.
+- **Split family** (ADR 0013, `LargeScreenScreenshotsTest`): the integrated app's Home, History, Night detail, Metric
+  detail and Settings on `phone`, `owner-outer` (fold closed), `owner-book` (half-open), `owner-inner` (open, flat
+  crease), `tablet-land` and `tablet-port` (id `tablet-portrait`), light with glass, font 1.0 and 1.35
+  (`family-{screen}-{device}-font{scale}.png`); it asserts the split family resolves on the four large windows and
+  that no control sits on the split line +- 12 dp.
 - **Reduced** on all other devices: both themes, `en` + `ru` at font 2.0 (longest text, largest type), fallback +
   glass for Home only. `tablet-port`, `owner-book` and `flip-cover-tall` additionally render every screen at font 1.0
   in both effect modes (the owner's required window list: phone, flip cover, open book, half-opened, tablet portrait

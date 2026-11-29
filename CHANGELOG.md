@@ -10,6 +10,24 @@ section are absolute ([docs/development.md](docs/development.md#releases)).
 
 ## [Unreleased]
 
+### Changed
+
+- **The open inner screen of a book foldable shows as much as the half-open one.** Fully open and half-open now use
+  the same two-pane layout: last night and your measurements on one side, the selected measurement or night on the
+  other, on Home, History, a night, a measurement and Settings. Only the position of the dividing line differs: at the
+  hinge when the phone is half-open, at a fixed share of the width when it lies flat.
+- **Tablets use the same two-pane layout**, in portrait and in landscape, with the same navigation rail (icons, the
+  name of each tab shown on long press and read by TalkBack). On very wide windows the list stays narrow and the
+  extra space goes to the details.
+- The separate "Recent nights" column on very wide windows is gone; the recent nights are in the strip of the first
+  pane, as on the foldable.
+
+### Fixed
+
+- **No more words broken in the middle in narrow panes.** On the half-open foldable at large text sizes, the
+  "This period" values ("breaths/min") and the 7 / 30 / 90 nights selector no longer split a word across lines: the
+  values move below their labels, and the selector moves to the wider pane when it does not fit.
+
 ## [0.1.3] - 2026-11-29
 
 Polish update: tabs move the same way in both directions, pages open with their content, and the first uses after
