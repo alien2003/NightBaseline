@@ -73,9 +73,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
         with:
-          # Fully open-source (MIT) cache implementation on top of actions/cache. Only main writes cache entries
-          # (the action's default); other branches and pull requests read them. The release build uses no cache.
+          # Fully open-source (MIT) cache implementation on top of actions/cache. Every branch, pull request and tag
+          # reads the cache; only main and release tags (v*) write it (ADR 0012). The signed release build uses no
+          # cache at all (build-apks.yml).
           cache-provider: basic
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v') }}
 
       - name: Install missing Android SDK packages
         run: |
@@ -92,6 +94,13 @@ jobs:
           else
             echo "All required SDK packages are already installed."
           fi
+
+      # Maven Central and the Gradle plugin portal have answered 429 and failed the plugin resolution of a run (ADR
+      # 0012): the first invocation, which resolves the build's plugins, is retried up to three times with a growing
+      # pause, with the next step's daemon arguments (the daemon is reused). Every later request is retried by Gradle
+      # itself (gradle.properties, systemProp.org.gradle.internal.network.retry.*).
+      - name: Resolve the build's plugins (retried)
+        run: .github/scripts/gradle-retry.sh help --max-workers=2 -Dorg.gradle.jvmargs=-Xmx2g -Dkotlin.daemon.jvmargs=-Xmx1g
 
       # Sized for the 7 GB hosted runners the repository had while it was private (public repositories get larger
       # ones; the limits stay as a margin): smaller daemons, few workers, and the Robolectric screenshot tests in one
@@ -190,9 +199,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
         with:
-          # Fully open-source (MIT) cache implementation on top of actions/cache. Only main writes cache entries
-          # (the action's default); other branches and pull requests read them. The release build uses no cache.
+          # Fully open-source (MIT) cache implementation on top of actions/cache. Every branch, pull request and tag
+          # reads the cache; only main and release tags (v*) write it (ADR 0012). The signed release build uses no
+          # cache at all (build-apks.yml).
           cache-provider: basic
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v') }}
 
       - name: Install missing Android SDK packages
         run: |
@@ -209,6 +220,11 @@ jobs:
           else
             echo "All required SDK packages are already installed."
           fi
+
+      - name: Resolve the build's plugins (retried)
+        run: >-
+          .github/scripts/gradle-retry.sh help --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process
+          -Dorg.gradle.jvmargs=-Xmx2g
 
       # A fresh runner: one Robolectric screenshot class peaks at ~4.7 GB RSS with a 2 GB heap (native graphics
       # memory); the limits were sized for the 7 GB runners of the private repository and stay as a margin. Kotlin
