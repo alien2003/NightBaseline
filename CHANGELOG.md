@@ -10,6 +10,10 @@ section are absolute ([docs/development.md](docs/development.md#releases)).
 
 ## [Unreleased]
 
+## [0.1.5-beta.2] - 2026-11-30
+
+Pre-release for testing: the glass of the bars is blurred from a smaller copy, as the blur library recommends.
+
 ### Fixed
 
 - **Page changes no longer start with a hitch.** 0.1.5-beta.1 kept the frosted glass of a moving page still during a
@@ -340,7 +344,8 @@ a medical device.
 - Release APKs are signed with one release key; certificate SHA-256
   `26:EC:1D:EC:35:93:AD:CE:D2:68:BB:64:1E:CB:74:7B:2E:8B:15:42:D5:66:24:78:20:2F:E0:C6:B1:F4:D3:77`.
 
-[Unreleased]: https://github.com/alien2003/NightBaseline/compare/v0.1.5-beta.1...HEAD
+[Unreleased]: https://github.com/alien2003/NightBaseline/compare/v0.1.5-beta.2...HEAD
+[0.1.5-beta.2]: https://github.com/alien2003/NightBaseline/compare/v0.1.5-beta.1...v0.1.5-beta.2
 [0.1.5-beta.1]: https://github.com/alien2003/NightBaseline/compare/v0.1.4...v0.1.5-beta.1
 [0.1.4]: https://github.com/alien2003/NightBaseline/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/alien2003/NightBaseline/compare/v0.1.2...v0.1.3
