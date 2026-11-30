@@ -28,7 +28,6 @@ import io.github.alien2003.nightbaseline.ui.sample.SampleData
 import io.github.alien2003.nightbaseline.ui.shell.PerfProbe
 import io.github.alien2003.nightbaseline.ui.theme.NightBaselineTheme
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -43,13 +42,12 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * ADR 0011 round 10 (owner, measured on the phone: the back gesture from a Settings sub-page costs about twice the
- * render-thread and GPU time of the one from a Night page): what each frame of a back gesture records again, counted
- * through [PerfProbe] on real hardware draws (a [RenderNode] recording of the window after every frame, so only
- * invalidated layers record). Before the fix the glass bar of the moving page below recorded its blur again in every
- * frame of every gesture (Haze follows its position on screen), although the page only moves as a whole: the blur
- * was computed again on the GPU in every frame. A moving page's glass now draws the recording of the motion's first
- * frame.
+ * ADR 0011 rounds 10 and 11: what each frame of a back gesture records again, counted through [PerfProbe] on real
+ * hardware draws (a [RenderNode] recording of the window after every frame, so only invalidated layers record). The
+ * glass bar of the moving page below records its Haze blur in every frame (Haze follows its position on screen); the
+ * 0.1.5-beta.1 freeze kept it from the motion's first frame on, which made that first frame the dearest one (a hitch
+ * at the start of every motion on the owner's phone). The freeze is gone: the criterion is the worst frame, every
+ * frame of a gesture costs the same, and the blur itself is made cheaper with Haze's Performance mode.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -195,10 +193,13 @@ class GestureDrawCostTest {
     }
 
     /**
-     * Frame 0 is at rest, frame 1 the gesture's start, then the moves. The glass may record once as the motion
-     * begins (the recording every later frame draws); from the second move on it records nothing.
+     * Frame 0 is at rest, frame 1 the gesture's start, then the moves. The worst-frame criterion (round 11, the owner
+     * felt the 0.1.5-beta.1 freeze as a hitch at the start of every motion): no frame of the gesture, its first ones
+     * included, records more glass blurs than the median frame. The glass of a moving page follows it live, as in
+     * 0.1.4. (The gesture's start also records the page below once as it is drawn again after being parked; that is
+     * the same in 0.1.4 and not the glass, so it is not counted here.)
      */
-    private fun assertGlassFrozen(
+    private fun assertNoHitch(
         name: String,
         frames: List<Map<String, Int>>,
     ) {
@@ -206,38 +207,36 @@ class GestureDrawCostTest {
         val report = "hosts moved: $hosts, routes: $routes\n" + frames.mapIndexed { i, f -> "frame $i: $f" }.joinToString("\n")
         assertTrue("$name: the gesture moves a page stack\n$report", hosts.any { it == "settings" || it == "pages" })
         assertTrue("$name: a glass surface was drawn at all\n$report", frames.any { f -> f.keys.any { it.startsWith(GLASS) } })
-        frames.drop(FIRST_FROZEN).forEachIndexed { i, f ->
-            assertEquals(
-                "$name: frame ${i + FIRST_FROZEN} of the gesture blurs the glass of a moving page again\n$report",
-                emptyMap<String, Int>(),
-                f.filterKeys { it.startsWith(GLASS) },
-            )
+        val cost = frames.drop(1).map { f -> f.filterKeys { it.startsWith(GLASS) }.values.sum() }
+        val median = cost.sorted()[cost.size / 2]
+        cost.forEachIndexed { i, c ->
+            assertTrue("$name: frame ${i + 1} of the gesture records $c glass blurs, the median frame $median\n$report", c <= median)
         }
     }
 
     @Test
-    fun `settings - sensitivity, light - a back gesture does not blur the moving pages' glass again in every frame`() {
-        assertGlassFrozen("settings sensitivity light", settings(false, "Balanced", "Fewer notes"))
+    fun `settings - sensitivity, light - no frame of a back gesture blurs more glass than the median frame`() {
+        assertNoHitch("settings sensitivity light", settings(false, "Balanced", "Fewer notes"))
     }
 
     @Test
-    fun `settings - about, dark - a back gesture does not blur the moving pages' glass again in every frame`() {
-        assertGlassFrozen("settings about dark", settings(true, "About NightBaseline", "Open-source licenses"))
+    fun `settings - about, dark - no frame of a back gesture blurs more glass than the median frame`() {
+        assertNoHitch("settings about dark", settings(true, "About NightBaseline", "Open-source licenses"))
     }
 
     @Test
-    fun `settings - about, light - a back gesture does not blur the moving pages' glass again in every frame`() {
-        assertGlassFrozen("settings about light", settings(false, "About NightBaseline", "Open-source licenses"))
+    fun `settings - about, light - no frame of a back gesture blurs more glass than the median frame`() {
+        assertNoHitch("settings about light", settings(false, "About NightBaseline", "Open-source licenses"))
     }
 
     @Test
-    fun `night from home, light - a back gesture does not blur the moving pages' glass again in every frame`() {
-        assertGlassFrozen("night home light", night(false, TopLevel.Home))
+    fun `night from home, light - no frame of a back gesture blurs more glass than the median frame`() {
+        assertNoHitch("night home light", night(false, TopLevel.Home))
     }
 
     @Test
-    fun `night from history, dark - a back gesture does not blur the moving pages' glass again in every frame`() {
-        assertGlassFrozen("night history dark", night(true, TopLevel.History))
+    fun `night from history, dark - no frame of a back gesture blurs more glass than the median frame`() {
+        assertNoHitch("night history dark", night(true, TopLevel.History))
     }
 
     private companion object {
@@ -246,6 +245,5 @@ class GestureDrawCostTest {
         const val REST_FRAMES = 4
         const val MOVES = 8
         const val GLASS = "draw:glass-"
-        const val FIRST_FROZEN = 3
     }
 }

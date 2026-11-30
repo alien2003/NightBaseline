@@ -243,13 +243,7 @@ internal fun <T : Any> StackHost(
                 ) {
                     if (value != null) {
                         val cap = remember(transition, k) { NbLayerCap(transition, k) }
-                        val outer = LocalNbLayerMotion.current
-                        val motion = remember(transition, k, outer) { layerMotion(transition, k, outer) }
-                        CompositionLocalProvider(
-                            LocalNbBackScope provides child,
-                            LocalNbLayerCap provides cap,
-                            LocalNbLayerMotion provides motion,
-                        ) {
+                        CompositionLocalProvider(LocalNbBackScope provides child, LocalNbLayerCap provides cap) {
                             if (saveable) holder.SaveableStateProvider(k) { content(value) } else content(value)
                         }
                     }

@@ -22,12 +22,12 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
-import io.github.alien2003.nightbaseline.ui.interaction.nbFrozenWhileMoving
 import io.github.alien2003.nightbaseline.ui.shell.countDraw
 import io.github.alien2003.nightbaseline.ui.theme.NbColors
 import io.github.alien2003.nightbaseline.ui.theme.NbShadow
@@ -158,9 +158,6 @@ fun Modifier.shellSurface(
             }
         }
     val glass = effects.glass
-    // The blur follows the element's position on screen: while its page moves as a whole it is drawn as recorded in
-    // the motion's first frame instead of being blurred again in every frame (ADR 0011 round 10).
-    val frozen = Modifier.nbFrozenWhileMoving(style)
     val fill: Modifier =
         when {
             strength <= 0f -> {
@@ -168,7 +165,12 @@ fun Modifier.shellSurface(
             }
 
             glass && hazeState != null -> {
-                frozen.countDraw("glass-${material.name}").hazeBlur(HazeInput.Sources(hazeState), style)
+                // Haze's documented lower-cost profile (input scale 0.5 instead of Balanced's ~0.79): the bars and
+                // panels blur with large radii, so the downsampled input is not visible, and the blur that follows a
+                // moving page in every frame of a push, a pop or a back gesture costs less GPU (ADR 0011 round 11).
+                Modifier
+                    .countDraw("glass-${material.name}")
+                    .hazeBlur(HazeInput.Sources(hazeState), style, performanceMode = HazePerformanceMode.Performance)
             }
 
             glass && topBar -> {
