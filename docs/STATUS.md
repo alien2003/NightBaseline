@@ -32,6 +32,11 @@ Live project state. A new session starts here. Updated after every step. Last fu
   split width, theme, rotation; frames: scroll 0.71 % janky, tab switch 3.6 %.
 
 ## In progress
+- Round 11 of ADR 0011 (2026-11-30, branch `wip/settings-gpu-r2` on 0.1.5-beta.1): the owner felt the round 10 freeze
+  as jerky (worst frame 13.4 -> 19.5 ms, the frozen layer recorded in each motion's first frame). The freeze is
+  reverted (live blur as in 0.1.4) and the shell glass uses Haze's documented `HazePerformanceMode.Performance` (input
+  scale 0.5). `GestureDrawCostTest` holds the worst-frame criterion. **Needs the owner's phone re-measure** (same
+  5-gesture framestats on Sensitivity, About and Night; watch the worst frame, not only the median).
 - Round 10 of ADR 0011 (2026-11-29, branch `wip/settings-gpu` on 0.1.4): the back gesture from Settings sub-pages cost
   about twice the render-thread and GPU time of Night's on the phone (frame p50 8.7 vs 5.9 ms, 68 vs 19 of 120 frames
   over budget). Diagnosed in CI (`GestureDrawCostTest`, hardware RenderNode draws): in every page motion the glass bar

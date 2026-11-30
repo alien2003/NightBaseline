@@ -709,6 +709,38 @@ release of a pop) shows once the page is at rest. Test: `GestureDrawCostTest` as
 on no glass surface records (fails without the fix: `draw:glass-Bar=1` in every frame of all four gestures).
 [HYPOTHESIS until measured on the phone: the Settings gesture's frames drop to the Night gesture's cost or below.]
 
+### Round 11 (2026-11-30): the freeze is reverted; Haze's Performance mode instead
+
+Measured on the owner's phone (0.1.5-beta.1, 5 back gestures from Sensitivity, last 120 frames): the median frame
+fell from 8.7 to 7.2 ms and the frames over budget from 68 to 20 of 120, but the worst frame rose from 13.4 to 19.5 ms
+(its issue-draw-commands 12.4 ms: the frozen layer recorded in the motion's first frame), and the owner felt every
+motion as jerky: each push, pop and back gesture started with a hitch. An average win does not pay for a visible hitch
+at the start of the motion.
+
+**Decision.** `Modifier.nbFrozenWhileMoving` and `LocalNbLayerMotion` are removed; the shell glass blurs live again in
+every frame of a motion, as in 0.1.4. Recording the frozen layer ahead at rest was considered and rejected (owner: keep
+to the guidelines; a custom layer-recording mechanism is the complexity that broke it). The cost of the live blur is
+cut with the glass library's own documented knob instead: `shellSurface` passes
+`performanceMode = HazePerformanceMode.Performance` to `hazeBlur` (Haze 2.1 performance guide, "If frames are slow",
+step 3; Android's RenderEffect guidance likewise blurs a downscaled input). Haze resolves it to an input scale of 0.5
+(`sqrt(0.25 + 0.75 * qualityFraction)`, Performance = 0) instead of the default Balanced ~0.79, so the blur processes
+about 40 % of the pixels it did. The shell radii are 12 to 40 dp, far wider than the half-resolution sampling step, so
+the look at rest is visually equivalent. Checked against the CI screenshot matrix of 0.1.4's pixels (run 46316172740):
+279 of 1675 images differ, all of them glass variants (no solid image changed), only inside the glass surfaces; on the
+app's screens the largest channel difference is 1 to 2 of 255 in the bar, up to 21 of 255 in a few strips about 40 px
+high; on the stripe stress catalog (`shell-flip-cover-square`) 17 of 255, and a side-by-side crop of its top bar shows
+no visible difference. The six README images with glass (`docs/screenshots/{home,history,settings}-{light,dark}.png`)
+are taken from the new matrix. The progressive top bar already used the gradient-mask path below full resolution, so
+its look does not change in kind.
+
+**Test.** `GestureDrawCostTest` now holds the worst-frame criterion: in five back gestures (Settings Sensitivity and
+About, light and dark; Night from Home and History) no frame, the gesture's first frames included, records more glass
+blurs than the median frame. On 0.1.5-beta.1 all five fail: the gesture's first frame records every glass surface into
+the frozen layer (`draw:glass-Bar=1, draw:glass-TopBar=1` on About dark) and every later frame records none (median 0).
+The first frame also records the page below once (`page-source`, `page-content`) as it is drawn again after being
+parked; that is the same in 0.1.4 and is not counted. [HYPOTHESIS until measured on the phone: the worst frame is back at 0.1.4's or below
+and the median below 0.1.4's.]
+
 ### Enforcement
 
 - Navigation: `NavMachineTest` (reducer properties over random event sequences), `NavFramesTest` (frames of the open

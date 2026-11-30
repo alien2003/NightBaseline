@@ -10,6 +10,13 @@ section are absolute ([docs/development.md](docs/development.md#releases)).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Page changes no longer start with a hitch.** 0.1.5-beta.1 kept the frosted glass of a moving page still during a
+  slide, which made the first frame of every back gesture, push and pop slow. The glass follows the page again as in
+  0.1.4, and it is blurred from a smaller copy of the content behind it, which costs the graphics chip less in every
+  frame. The look does not change.
+
 ## [0.1.5-beta.1] - 2026-11-30
 
 Pre-release for testing: lighter back gestures and page changes.
