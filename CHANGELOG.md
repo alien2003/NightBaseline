@@ -10,27 +10,21 @@ section are absolute ([docs/development.md](docs/development.md#releases)).
 
 ## [Unreleased]
 
-## [0.1.5-beta.2] - 2026-11-30
+## [0.1.5] - 2026-11-30
 
-Pre-release for testing: the glass of the bars is blurred from a smaller copy, as the blur library recommends.
-
-### Fixed
-
-- **Page changes no longer start with a hitch.** 0.1.5-beta.1 kept the frosted glass of a moving page still during a
-  slide, which made the first frame of every back gesture, push and pop slow. The glass follows the page again as in
-  0.1.4, and it is blurred from a smaller copy of the content behind it, which costs the graphics chip less in every
-  frame. The look does not change.
-
-## [0.1.5-beta.1] - 2026-11-30
-
-Pre-release for testing: lighter back gestures and page changes.
+Smoother back gestures and page changes, most of all from Settings pages.
 
 ### Fixed
 
-- **Going back from a Settings page is smoother.** While a page slides away or back, the frosted glass of its bars is
-  no longer blurred again in every frame: the page moves as one piece, so the blur from the first frame is kept until
-  it comes to rest. This makes every back gesture, push and pop lighter, most of all the back gesture from
-  Sensitivity and About, which used to lag slightly. The look does not change.
+- **Going back from a Settings page (Sensitivity, About) is smoother.** The frosted glass of the bars is now blurred
+  from a smaller copy of the content behind it, as the blur library recommends, so every frame of a back gesture, push
+  or pop costs the graphics chip less. Measured on a phone at 120 Hz: about a third fewer late frames when going back
+  from Sensitivity or About, and no frame slower than 16.7 ms. The look does not change.
+
+### Known issues
+
+- Going back from a Settings page can still feel slightly heavier than from a night.
+- During a back swipe the page edge can trail the finger by a few pixels.
 
 ## [0.1.4] - 2026-11-29
 
@@ -344,9 +338,8 @@ a medical device.
 - Release APKs are signed with one release key; certificate SHA-256
   `26:EC:1D:EC:35:93:AD:CE:D2:68:BB:64:1E:CB:74:7B:2E:8B:15:42:D5:66:24:78:20:2F:E0:C6:B1:F4:D3:77`.
 
-[Unreleased]: https://github.com/alien2003/NightBaseline/compare/v0.1.5-beta.2...HEAD
-[0.1.5-beta.2]: https://github.com/alien2003/NightBaseline/compare/v0.1.5-beta.1...v0.1.5-beta.2
-[0.1.5-beta.1]: https://github.com/alien2003/NightBaseline/compare/v0.1.4...v0.1.5-beta.1
+[Unreleased]: https://github.com/alien2003/NightBaseline/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/alien2003/NightBaseline/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/alien2003/NightBaseline/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/alien2003/NightBaseline/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/alien2003/NightBaseline/compare/v0.1.1...v0.1.2
