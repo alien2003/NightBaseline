@@ -10,13 +10,17 @@ section are absolute ([docs/development.md](docs/development.md#releases)).
 
 ## [Unreleased]
 
+## [0.1.6-beta.1] - 2026-12-13
+
+Pre-release for testing: a choice to get a note when any one measurement moves.
+
 ### Added
 
 - **You can get a note when any one measurement moves.** Settings → Sensitivity → "Notify when" has two choices: "Two
   or more measurements move" (the default, as before) and "Any measurement moves". It works with every sensitivity
   preset. Sleep duration on its own still sends no note: it counts only together with another measurement. After a
   change, your past nights are compared again on the phone without sending notes, and the preview line counts with the
-  new choice ([ADR 0014](https://github.com/alien2003/NightBaseline/blob/main/docs/adr/0014-notify-on-one-measurement.md)).
+  new choice ([ADR 0014](https://github.com/alien2003/NightBaseline/blob/v0.1.6-beta.1/docs/adr/0014-notify-on-one-measurement.md)).
 
 ## [0.1.5] - 2026-11-30
 
@@ -346,7 +350,8 @@ a medical device.
 - Release APKs are signed with one release key; certificate SHA-256
   `26:EC:1D:EC:35:93:AD:CE:D2:68:BB:64:1E:CB:74:7B:2E:8B:15:42:D5:66:24:78:20:2F:E0:C6:B1:F4:D3:77`.
 
-[Unreleased]: https://github.com/alien2003/NightBaseline/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/alien2003/NightBaseline/compare/v0.1.6-beta.1...HEAD
+[0.1.6-beta.1]: https://github.com/alien2003/NightBaseline/compare/v0.1.5...v0.1.6-beta.1
 [0.1.5]: https://github.com/alien2003/NightBaseline/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/alien2003/NightBaseline/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/alien2003/NightBaseline/compare/v0.1.2...v0.1.3
