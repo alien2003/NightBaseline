@@ -4,7 +4,7 @@ Live project state. A new session starts here. Updated after every step. Last fu
 
 ## Where things are
 - Working copy: git worktree `<repo>` (= `<project>/.claude/worktrees/dev`), branch `worktree-dev`, pushed to origin.
-  `main` is fast-forwarded to verified commits only (green CI + checked on the owner's phone); currently `b11e441`.
+  `main` is fast-forwarded to verified commits only (green CI + checked on the owner's phone); currently the v0.1.6 tag (2026-12-13).
 - `.tooling/`, `.data/`, `.secrets/` live in `<project>/` (git-ignored); the worktree has symlinks to `.tooling` and
   `.data`.
 - Repository: github.com/alien2003/NightBaseline — PUBLIC (since 2026-11-26, owner's request). Recreated once with a
@@ -38,7 +38,7 @@ Live project state. A new session starts here. Updated after every step. Last fu
 - Split alignment (ADR 0013 decision 7, 2026-12-13, same branch): the owner saw the two halves start at different
   heights on 0.1.6-beta.1. The end pane's title now sits in a band of the toolbar row (`PaneSection`), both panes'
   content at one top; `CardAlignmentTest` checks it. 0.1.6-beta.2 checked on the owner's phone (2026-12-13, inner
-  screen: Home, History, Settings sections and Licenses line up). **Next: the final 0.1.6.**
+  screen: Home, History, Settings sections and Licenses line up). Released as 0.1.6 (2026-12-13).
 - Round 11 of ADR 0011 (2026-11-30, branch `wip/settings-gpu-r2` on 0.1.5-beta.1): the owner felt the round 10 freeze
   as jerky (worst frame 13.4 -> 19.5 ms, the frozen layer recorded in each motion's first frame). The freeze is
   reverted (live blur as in 0.1.4) and the shell glass uses Haze's documented `HazePerformanceMode.Performance` (input

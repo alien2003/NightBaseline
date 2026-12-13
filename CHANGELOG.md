@@ -10,20 +10,9 @@ section are absolute ([docs/development.md](docs/development.md#releases)).
 
 ## [Unreleased]
 
-## [0.1.6-beta.2] - 2026-12-13
+## [0.1.6] - 2026-12-13
 
-Pre-release for testing: the two halves of the unfolded screen line up.
-
-### Fixed
-
-- **The two halves of the unfolded screen start at the same height.** On the half-open and open inner screen and on
-  tablets, the right half's title (the metric, night or Settings section) now sits on the same line as the left
-  half's title, and the content of both halves starts at one top
-  ([ADR 0013, decision 7](https://github.com/alien2003/NightBaseline/blob/v0.1.6-beta.2/docs/adr/0013-one-split-layout-family.md)).
-
-## [0.1.6-beta.1] - 2026-12-13
-
-Pre-release for testing: a choice to get a note when any one measurement moves.
+A choice to get a note when any one measurement moves, and the two halves of the unfolded screen line up.
 
 ### Added
 
@@ -31,7 +20,14 @@ Pre-release for testing: a choice to get a note when any one measurement moves.
   or more measurements move" (the default, as before) and "Any measurement moves". It works with every sensitivity
   preset. Sleep duration on its own still sends no note: it counts only together with another measurement. After a
   change, your past nights are compared again on the phone without sending notes, and the preview line counts with the
-  new choice ([ADR 0014](https://github.com/alien2003/NightBaseline/blob/v0.1.6-beta.1/docs/adr/0014-notify-on-one-measurement.md)).
+  new choice ([ADR 0014](https://github.com/alien2003/NightBaseline/blob/v0.1.6/docs/adr/0014-notify-on-one-measurement.md)).
+
+### Fixed
+
+- **The two halves of the unfolded screen start at the same height.** On the half-open and open inner screen and on
+  tablets, the right half's title (the metric, night or Settings section) now sits on the same line as the left
+  half's title, and the content of both halves starts at one top
+  ([ADR 0013, decision 7](https://github.com/alien2003/NightBaseline/blob/v0.1.6/docs/adr/0013-one-split-layout-family.md)).
 
 ## [0.1.5] - 2026-11-30
 
@@ -361,9 +357,8 @@ a medical device.
 - Release APKs are signed with one release key; certificate SHA-256
   `26:EC:1D:EC:35:93:AD:CE:D2:68:BB:64:1E:CB:74:7B:2E:8B:15:42:D5:66:24:78:20:2F:E0:C6:B1:F4:D3:77`.
 
-[Unreleased]: https://github.com/alien2003/NightBaseline/compare/v0.1.6-beta.2...HEAD
-[0.1.6-beta.2]: https://github.com/alien2003/NightBaseline/compare/v0.1.6-beta.1...v0.1.6-beta.2
-[0.1.6-beta.1]: https://github.com/alien2003/NightBaseline/compare/v0.1.5...v0.1.6-beta.1
+[Unreleased]: https://github.com/alien2003/NightBaseline/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/alien2003/NightBaseline/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/alien2003/NightBaseline/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/alien2003/NightBaseline/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/alien2003/NightBaseline/compare/v0.1.2...v0.1.3
