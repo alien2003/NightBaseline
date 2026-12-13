@@ -4,6 +4,7 @@ import io.github.alien2003.nightbaseline.algo.MetricId
 import io.github.alien2003.nightbaseline.algo.MissingReason
 import io.github.alien2003.nightbaseline.algo.NightStatus
 import io.github.alien2003.nightbaseline.algo.Sample
+import io.github.alien2003.nightbaseline.algo.SyntheticNights
 import io.github.alien2003.nightbaseline.algo.WaitReason
 import io.github.alien2003.nightbaseline.data.hc.HcAvailability
 import io.github.alien2003.nightbaseline.data.hc.HcChannels
@@ -12,6 +13,7 @@ import io.github.alien2003.nightbaseline.data.hc.HcPermissions
 import io.github.alien2003.nightbaseline.data.hc.HcPointRecord
 import io.github.alien2003.nightbaseline.data.hc.fake.SyntheticSource
 import io.github.alien2003.nightbaseline.data.local.RunLogKind
+import io.github.alien2003.nightbaseline.data.local.settings.NotifyThreshold
 import io.github.alien2003.nightbaseline.work.notify.DataProblem
 import io.github.alien2003.nightbaseline.work.process.Harness.Companion.HOUR
 import io.github.alien2003.nightbaseline.work.process.Harness.Companion.MIN
@@ -116,6 +118,50 @@ class NightProcessorTest {
             h.clock.nowMs += HOUR
             assertTrue(h.processor.process() is ProcessOutcome.NothingNew)
             assertEquals(1, h.notices.size)
+        }
+
+    /** 40 nights; the last one has only the heart rate raised (respiratory rate and SpO2 stay at the person's level). */
+    private fun heartRateOnlyNights() =
+        SyntheticNights(
+            SyntheticNights.Config(
+                seed = 11,
+                nights = 40,
+                missingNightP = 0.0,
+                shortNightP = 0.0,
+                episodes = mapOf(39 to 1),
+                episodeHrShift = 10.0,
+                episodeRrShift = 0.0,
+                episodeSpo2Shift = 0.0,
+            ),
+        ).generate()
+
+    @Test
+    fun oneMeasurementDoesNotNotifyByDefault() =
+        runTest {
+            val gen = heartRateOnlyNights()
+            SyntheticSource.load(h.gateway, gen)
+            h.clock.nowMs = endOf(gen.last()) + 2 * HOUR
+
+            val outcome = h.processor.process() as ProcessOutcome.Evaluated
+            assertEquals(NightStatus.SOME_DEVIATIONS, outcome.status)
+            assertFalse(outcome.notified)
+            assertTrue(h.notices.isEmpty())
+        }
+
+    @Test
+    fun oneMeasurementNotifiesWhenTheThresholdIsOne() =
+        runTest {
+            val gen = heartRateOnlyNights()
+            SyntheticSource.load(h.gateway, gen)
+            h.clock.nowMs = endOf(gen.last()) + 2 * HOUR
+            h.settings.setNotifyThreshold(NotifyThreshold.ONE)
+
+            val outcome = h.processor.process() as ProcessOutcome.Evaluated
+            assertEquals(NightStatus.DEVIATIONS, outcome.status)
+            assertTrue(outcome.notified)
+            assertEquals(listOf(MetricId.SLEEPING_HR), h.notices.single().metrics)
+            assertEquals(1, checkNotNull(h.record(gen.last())).evaluation.deviating)
+            assertTrue(h.runLog.lines.any { it.kind == RunLogKind.NOTIFIED })
         }
 
     @Test

@@ -206,7 +206,7 @@ internal fun UiText.sectionSummary(
     when (section) {
         SettingsSection.Source -> state.sourceLabel
         SettingsSection.Notifications -> notificationsSummary(state)
-        SettingsSection.Sensitivity -> string(state.sensitivity.title)
+        SettingsSection.Sensitivity -> "${string(state.sensitivity.title)} · ${string(state.noteThreshold.title)}"
         SettingsSection.Appearance -> "${string(state.theme.label)} · ${string(R.string.settings_glass)}: ${glassValue(state)}"
         SettingsSection.Privacy -> string(R.string.setup_privacy_summary)
         SettingsSection.About -> string(R.string.about_version, state.version)

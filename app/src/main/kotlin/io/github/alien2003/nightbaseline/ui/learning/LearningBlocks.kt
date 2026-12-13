@@ -174,13 +174,13 @@ private fun VisibleRow(
     }
 }
 
-/** The steps of "What to expect", in order; the first is "now" while learning. */
-private val ExpectSteps =
+/** The steps of "What to expect", in order; the first is "now" while learning; the last follows the note threshold. */
+private fun expectSteps(threshold: Int): List<Int> =
     listOf(
         R.string.setup_expect_learning,
         R.string.setup_expect_range,
         R.string.setup_expect_adjust,
-        R.string.setup_expect_notes,
+        if (threshold <= 1) R.string.setup_expect_notes_one else R.string.setup_expect_notes,
     )
 
 /**
@@ -188,8 +188,12 @@ private val ExpectSteps =
  * "Now" label (shape and text, not colour alone), the later ones an outline marker. Each step is one TalkBack node.
  */
 @Composable
-internal fun WhatToExpect(modifier: Modifier = Modifier) {
+internal fun WhatToExpect(
+    threshold: Int,
+    modifier: Modifier = Modifier,
+) {
     val colors = NbTheme.colors
+    val steps = expectSteps(threshold)
     NbCard(modifier.fillMaxWidth()) {
         NbText(
             stringResource(R.string.home_expect_title),
@@ -198,7 +202,7 @@ internal fun WhatToExpect(modifier: Modifier = Modifier) {
             modifier = Modifier.semantics { heading() },
         )
         Column {
-            ExpectSteps.forEachIndexed { i, res ->
+            steps.forEachIndexed { i, res ->
                 val now = i == 0
                 val line = stringResource(res)
                 val description = if (now) stringResource(R.string.setup_expect_step_now, line) else line
@@ -209,9 +213,9 @@ internal fun WhatToExpect(modifier: Modifier = Modifier) {
                         .clearAndSetSemantics { contentDescription = description },
                     horizontalArrangement = Arrangement.spacedBy(NbSpace.s4),
                 ) {
-                    TimelineMarker(now = now, last = i == ExpectSteps.lastIndex)
+                    TimelineMarker(now = now, last = i == steps.lastIndex)
                     Column(
-                        Modifier.weight(1f).padding(bottom = if (i == ExpectSteps.lastIndex) 0.dp else NbSpace.s5),
+                        Modifier.weight(1f).padding(bottom = if (i == steps.lastIndex) 0.dp else NbSpace.s5),
                         verticalArrangement = Arrangement.spacedBy(NbSpace.s2),
                     ) {
                         if (now) NowLabel()

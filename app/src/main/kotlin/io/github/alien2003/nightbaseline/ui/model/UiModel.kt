@@ -285,7 +285,7 @@ data class NightUi(
     val windowNights: Int = 0,
     /** Asleep minutes. */
     val asleepMinutes: Double = 0.0,
-    /** Notification threshold of the current sensitivity (`minDeviatingMetrics`). */
+    /** Note threshold of the current settings ("Notify when", `minDeviatingMetrics`, ADR 0014). */
     val threshold: Int = 2,
 ) {
     /**

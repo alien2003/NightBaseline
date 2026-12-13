@@ -2,8 +2,9 @@
 
 Stage 3 (design before code). These documents define NightBaseline's UI: an Android (Compose) app that reads nightly
 measurements from Health Connect once a day, compares each with the person's own usual range and sends a calm note
-when two or more moved outside it. Not a medical device. The look is in the spirit of ColorOS 17 (Living Flow
-Design, Luminous Effect) with our own tokens and no vendor resources (ADR 0003).
+when two or more moved outside it (by default; one with the "Notify when" setting, ADR 0014). Not a medical device.
+The look is in the spirit of ColorOS 17 (Living Flow Design, Luminous Effect) with our own tokens and no vendor
+resources (ADR 0003).
 
 ## Reading order
 

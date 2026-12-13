@@ -7,6 +7,7 @@ import io.github.alien2003.nightbaseline.data.local.RunLogKind
 import io.github.alien2003.nightbaseline.data.local.RunLogLine
 import io.github.alien2003.nightbaseline.data.local.settings.AppSettings
 import io.github.alien2003.nightbaseline.data.local.settings.GlassMode
+import io.github.alien2003.nightbaseline.data.local.settings.NotifyThreshold
 import io.github.alien2003.nightbaseline.data.local.settings.SensitivityLevel
 import io.github.alien2003.nightbaseline.data.local.settings.SettingsRepository
 import io.github.alien2003.nightbaseline.data.local.settings.ThemeMode
@@ -84,6 +85,8 @@ class FakeSettingsRepository(
     override suspend fun setNotificationsEnabled(enabled: Boolean) = state.update { it.copy(notificationsEnabled = enabled) }
 
     override suspend fun setSensitivity(level: SensitivityLevel) = state.update { it.copy(sensitivity = level) }
+
+    override suspend fun setNotifyThreshold(threshold: NotifyThreshold) = state.update { it.copy(notifyThreshold = threshold) }
 
     override suspend fun setOnboardingDone(done: Boolean) = state.update { it.copy(onboardingDone = done) }
 

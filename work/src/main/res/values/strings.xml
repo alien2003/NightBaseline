@@ -4,7 +4,7 @@
      Keep the key set in sync with values-ru/strings.xml. -->
 <resources>
     <string name="channel_night_results_name">Night results</string>
-    <string name="channel_night_results_desc">A note in the morning when two or more measurements move outside your usual range.</string>
+    <string name="channel_night_results_desc">A note in the morning when measurements move outside your usual range.</string>
     <string name="channel_data_access_name">Problems reading data</string>
     <string name="channel_data_access_desc">When NightBaseline can\'t read your nights, for example after access was turned off.</string>
 

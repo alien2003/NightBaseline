@@ -111,7 +111,7 @@ A range needs **7 valid nights** (the learning period, as Apple and Samsung do).
 |---|---|---|
 | All within | every compared metric inside its range | no |
 | Some moved | at least one metric outside, below the notification rule | no |
-| Moved | **≥ 2** metrics outside on their counting side | **yes**, once per night |
+| Moved | **≥ 2** metrics (`minDeviatingMetrics`, default) outside on their counting side | **yes**, once per night |
 | Learning | fewer than 7 valid nights | no |
 | Short night | under 3 h | no |
 | Two long sleeps | ambiguous date | no |
@@ -122,12 +122,17 @@ noisiest metric and changes with everyday life.
 
 Sensitivity setting: *Balanced* (default) z 2.5; *Fewer notes* z 3.0; *More notes* z 2.0.
 
+Notify-when setting (ADR 0014): the app exposes `minDeviatingMetrics` as "Notify when", independent of the sensitivity
+preset: *Two or more measurements move* (default, 2) or *Any measurement moves* (1). The sleep-duration rule does not
+change with it: with 1, sleep duration on its own still counts as 0 and the night stays *Some moved* without a note.
+The validation in section 7 is for the default of 2.
+
 Stored evaluations follow the current algorithm. Each stored night carries a fingerprint: `AlgoFingerprint.ALGO_VERSION`
 (bumped on every change that can change an evaluation of the same summaries) and a hash of the effective parameters,
-sensitivity included. When a stored fingerprint differs from the current one (after an app update or a sensitivity
-change), every stored night of that source is evaluated again from its stored summary against the other stored
-summaries, at app start, after the setting changes and before each night check. Nothing is read from Health Connect
-for this, and re-evaluated past nights are never notified.
+sensitivity and note threshold included. When a stored fingerprint differs from the current one (after an app update
+or a change of either setting), every stored night of that source is evaluated again from its stored summary against
+the other stored summaries, at app start, after the setting changes and before each night check. Nothing is read from
+Health Connect for this, and re-evaluated past nights are never notified.
 
 ## 7. Validation
 

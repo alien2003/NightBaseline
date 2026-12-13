@@ -46,7 +46,7 @@ diagnose, treat or prevent any condition and can't tell you whether you are ill.
 | Usual range | For each measurement, the middle value of your recent valid nights plus or minus how much your nights normally vary. |
 | Valid night | A night of 3 hours or more that is not ambiguous. Only valid nights are compared and build the usual range. |
 | Learning period | The first 7 valid nights, before a usual range exists. |
-| Note | The one notification NightBaseline sends in the morning when two or more measurements moved outside your usual range. |
+| Note | The one notification NightBaseline sends in the morning when two or more measurements moved outside your usual range (by default), or any one if you chose so in [Sensitivity](#sensitivity). |
 
 ## Before you start
 
@@ -120,8 +120,9 @@ The first run has six steps; "Step n of 6" is shown at the top. "Back" returns t
 1. **Welcome.** What NightBaseline does in three points: it reads once a day, after you wake up; it compares each
    night with your own recent nights; everything stays on this phone, with no internet access. The full "not a medical
    device" text is on this step. Tap "Get started".
-2. **How it works.** The first 7 nights teach NightBaseline your usual range for each measurement. After that, you get
-   a note when two or more move outside it on the same night. Tap "Next".
+2. **How it works.** "The first 7 nights teach NightBaseline your usual range for each measurement. After that, you
+   get a note when two or more move outside it on the same night. You can change this in Settings." (Settings →
+   "Sensitivity" → "Notify when", see [Sensitivity](#sensitivity).) Tap "Next".
 3. **Where your nights come from.** A list of the apps that wrote sleep data to Health Connect in the last 30 days,
    with the date of their last sleep. OHealth is preselected if present, otherwise the source with the most recent
    sleep. Pick the app your watch or ring uses and tap "Use {source}". If the list is empty, see
@@ -136,8 +137,9 @@ The first run has six steps; "Step n of 6" is shown at the top. "Back" returns t
      permission screen of NightBaseline, where you can turn them on.
    - If you leave some optional measurements off, the step says "Some measurements are off. You can turn them on
      later in Settings." and continues.
-5. **A calm note in the morning.** Allow notifications (Android 13 and later ask for this permission), or tap "Not
-   now". Without notifications, results still appear in the app.
+5. **A calm note in the morning.** "By default, only when two or more measurements move outside your usual range on
+   the same night." Allow notifications (Android 13 and later ask for this permission), or tap "Not now". Without
+   notifications, results still appear in the app.
 6. **Ready.**
    - If 7 or more valid past nights were found: "Found {n} past nights. Your usual range is ready." Last night is
      already compared.
@@ -188,15 +190,15 @@ red; moved measurements use one calm warm colour whichever direction they moved.
 | Mark | Label | Meaning | Note sent |
 |---|---|---|---|
 | Circle with a check | "All within your usual range" | Every compared measurement is inside its usual range. | No |
-| Rounded square with one triangle | "{metric} moved outside your usual range" or "{k} measurements moved outside your usual range" | At least one measurement moved, fewer than needed for a note. One measurement on its own often moves. | No |
-| Rounded square with two triangles | "{k} measurements moved outside your usual range" | Two or more measurements moved outside on the side that counts. This is a change compared with your own recent nights, not a diagnosis. | Yes, once per night |
+| Rounded square with one triangle | "{metric} moved outside your usual range" or "{k} measurements moved outside your usual range" | At least one measurement moved, fewer than needed for a note. One measurement on its own often moves. With "Notify when" set to "Any measurement moves" this happens only when sleep duration moved on its own: "{metric} counts only together with another measurement, so no notification was sent." | No |
+| Rounded square with two triangles | "{k} measurements moved outside your usual range" | Two or more measurements moved outside on the side that counts (or one, with "Any measurement moves" in [Sensitivity](#sensitivity)). This is a change compared with your own recent nights, not a diagnosis. | Yes, once per night |
 | Dotted ring | "Learning your usual range" | Fewer than 7 valid nights so far. | No |
 | Half-filled circle | "Short night" | Less than 3 hours of sleep: shown, not compared. | No |
 | Two overlapping half circles | "Two long sleeps on one day" | Two sleeps of 3 hours or more on the same date (for example after a night shift): not compared. | No |
 | Empty circle with a dash | "Too few readings last night" / "No data" | Sleep was recorded but no measurement had enough readings, or there was no sleep session. | No |
 
-Sleep duration counts towards the two needed for a note only together with at least one other measurement: on its own
-it changes with everyday life.
+Sleep duration counts towards the measurements needed for a note only together with at least one other measurement,
+with either "Notify when" choice: on its own it changes with everyday life.
 
 ## Measurement statuses
 
@@ -339,7 +341,8 @@ History answers "which nights were unusual?".
   usual", "{k} moved", "Learning", "Short night", "Two long sleeps", "No data", "Too few readings") and a small mark per
   measurement.
 - **Calendar**: a month grid with the night status mark in each day; swipe or use the arrows to change month. "What the
-  marks mean" explains each shape. Today is outlined.
+  marks mean" explains each shape (with "Any measurement moves" the one-triangle mark reads "Moved, no note", since
+  "1 moved" then names nights with a note). Today is outlined.
 - **Filters:** "All", "Moved" (both one and several moved) and "Learning and gaps". If "Moved" finds nothing: "No
   nights moved outside your usual range in this period." with "Show all nights".
 - Tap a row or a day to open [Night detail](#night-detail).
@@ -371,16 +374,28 @@ Three presets decide how far from your usual range a value must be before it cou
 
 | Preset | In the app | What changes |
 |---|---|---|
-| "Fewer notes" | "Only larger changes count." | A value must be 3 spreads away from your middle value. |
-| "Balanced" (default) | "Recommended. Two measurements must move." | 2.5 spreads. |
-| "More notes" | "Smaller changes count too." | 2 spreads. |
+| "Fewer notes" | "Only larger changes count, so you get fewer notes." | A value must be 3 spreads away from your middle value. |
+| "Balanced" (default) | "Recommended. Clear changes count." | 2.5 spreads. |
+| "More notes" | "Smaller changes count too, so you get more notes." | 2 spreads. |
 
 The minimum amounts per measurement ([Metric detail](#metric-detail-and-the-usual-range)) apply with every preset.
-A new preset applies to your stored nights too: they are compared again with the new setting on the phone, and no
-notification is sent for past nights.
-After the learning period, the screen previews the effect: "With this setting, {k} of your last {n} nights would have
-sent a note." (computed on the phone from your stored nights; during learning: "A preview appears after the learning
-period.").
+
+Below the presets, "Notify when" decides how many measurements must move on the same night before a note is sent. It
+works with every preset:
+
+| Choice | In the app |
+|---|---|
+| "Two or more measurements move" (default) | "Recommended. One measurement often moves on its own." |
+| "Any measurement moves" | "More notes. Sleep duration counts only together with another measurement." |
+
+With "Any measurement moves", sleep duration on its own still sends no note; the night shows "{metric} counts only
+together with another measurement, so no notification was sent."
+
+A new preset or "Notify when" choice applies to your stored nights too: they are compared again with the new setting
+on the phone, and no notification is sent for past nights.
+After the learning period, the screen previews the effect of both: "With this setting, {k} of your last {n} nights
+would have sent a note." (computed on the phone from your stored nights; during learning: "A preview appears after the
+learning period.").
 
 "Advanced" holds the range window ("Range window", up to 28 nights) and "Use for comparison" per measurement. "Reset to
 default" asks first, then sets Balanced and 28 nights.
@@ -393,14 +408,17 @@ NightBaseline uses two notification channels. You can change both in Android's n
 Disturb):
 
 - Sent once per night, at the end of the morning check, only when two or more measurements moved outside your usual
-  range, the "Night results" switch is on, and the night is from today or yesterday. A late sync of older nights
+  range (or any one, with "Notify when" set to "Any measurement moves" in [Sensitivity](#sensitivity)), the "Night
+  results" switch is on, and the night is from today or yesterday. A late sync of older nights
   updates the app silently.
-- Title: "{k} measurements moved outside your usual range". Text: which ones and the night, for example "Heart rate
+- Title: "{k} measurements moved outside your usual range" ("1 measurement moved outside your usual range" with
+  "Any measurement moves"). Text: which ones and the night, for example "Heart rate
   and Breathing. Night of Nov 24–25." Expanded, it says which were higher and which lower and ends with "This compares
   the night with your own recent nights and isn't a diagnosis. Not a medical device." It never contains values.
 - On the lock screen it shows only "NightBaseline — Last night's result is ready."
 - Tap it to open that night. A newer night replaces the older note; opening the night clears it. It has no buttons.
-- Never sent for one moved measurement, a usual night, the learning period or a problem.
+- Never sent for one moved measurement (unless you chose "Any measurement moves"), sleep duration moved on its own, a
+  usual night, the learning period or a problem.
 - After the learning period, one silent "Your usual range is ready" note (if notifications are on).
 
 **"Problems reading data"** (silent, in the notification shade only): once per problem when the morning check finds
@@ -464,8 +482,13 @@ the previous source stay in History. NightBaseline reads one source at a time an
 ### Why only one note, and only for two measurements?
 
 One measurement on its own moves often, for everyday reasons. Two moving together on the same night is a clearer sign
-that the night was different. On simulated people the default settings sent a false note on about 0.05 % of normal
-nights ([ALGORITHM.md §7](../ALGORITHM.md#7-validation)). You still see single moved measurements in the app.
+that the night was different, so two or more is the default. On simulated people the default settings sent a false
+note on about 0.05 % of normal nights ([ALGORITHM.md §7](../ALGORITHM.md#7-validation)). You still see single moved
+measurements in the app.
+
+If you prefer a note for every change, choose Settings → "Sensitivity" → "Notify when" → "Any measurement moves". Expect
+more notes; that choice is not part of the validation above. Sleep duration on its own never sends a note with either
+choice: it counts only together with another measurement. There is still at most one note per night.
 
 ### Does it drain the battery?
 
@@ -494,7 +517,7 @@ not a medical device. If you feel unwell or are worried, talk to a health profes
 |---|---|
 | No result in the morning | Open the source app so it syncs with Health Connect; then "Check now". Some sources upload the night only when you open them. |
 | Results appear only when I open the app | Allow background reading ("Allow" on the banner, or Settings → "Health Connect permissions"). Make sure battery optimisation doesn't restrict NightBaseline (Android's "Unrestricted" battery setting; phone makers name and place it differently). |
-| No notes at all | Notes are sent only when two or more measurements moved: most mornings have none. Check Settings → "Night results", Android's notification settings for the app, and that the learning period is over. |
+| No notes at all | By default notes are sent only when two or more measurements moved: most mornings have none ("Notify when" in [Sensitivity](#sensitivity) can lower this to one). Check Settings → "Night results", Android's notification settings for the app, and that the learning period is over. |
 | The source list in the first run is empty | The source must have written sleep data to Health Connect in the last 30 days and be allowed to write sleep there. |
 | "Health Connect needs an update" keeps coming back | Update Health Connect from Google Play, then "Check again". |
 | A measurement always shows "Not recorded by {source}" | The source doesn't send it. Some sources have their own switch for sharing each data type with Health Connect. |

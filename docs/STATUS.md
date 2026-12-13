@@ -32,6 +32,9 @@ Live project state. A new session starts here. Updated after every step. Last fu
   split width, theme, rotation; frames: scroll 0.71 % janky, tab switch 3.6 %.
 
 ## In progress
+- "Notify when" setting (ADR 0014, 2026-12-13, branch `worktree-notify-deviation-threshold`): a note for
+  two or more moved measurements (default) or any one, on the Sensitivity screen; maps onto `minDeviatingMetrics`,
+  sleep duration alone still never notifies; docs updated. **Needs a build check on the owner's phone.**
 - Round 11 of ADR 0011 (2026-11-30, branch `wip/settings-gpu-r2` on 0.1.5-beta.1): the owner felt the round 10 freeze
   as jerky (worst frame 13.4 -> 19.5 ms, the frozen layer recorded in each motion's first frame). The freeze is
   reverted (live blur as in 0.1.4) and the shell glass uses Haze's documented `HazePerformanceMode.Performance` (input

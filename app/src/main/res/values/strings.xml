@@ -49,6 +49,7 @@
     </plurals>
     <string name="state_some_body">One measurement on its own often moves. NightBaseline shows it here without a notification.</string>
     <string name="state_some_body_many">Fewer than %1$s moved, so no notification was sent.</string>
+    <string name="state_some_body_alone">%1$s counts only together with another measurement, so no notification was sent.</string>
     <plurals name="state_dev_title">
         <item quantity="one">%1$s measurement moved outside your usual range</item>
         <item quantity="other">%1$s measurements moved outside your usual range</item>
@@ -161,6 +162,7 @@
     <string name="history_empty_body">After each night with sleep data, NightBaseline adds it to this list.</string>
     <string name="history_filter_empty">No nights moved outside your usual range in this period.</string>
     <string name="history_status_all">All usual</string>
+    <string name="history_status_quiet">Moved, no note</string>
     <plurals name="history_status_moved">
         <item quantity="one">%1$s moved</item>
         <item quantity="other">%1$s moved</item>
@@ -197,7 +199,7 @@
     <string name="onb_point_local">Everything stays on this phone. No internet access.</string>
     <string name="onb_start">Get started</string>
     <string name="onb_how_title">How it works</string>
-    <string name="onb_how_body">The first 7 nights teach NightBaseline your usual range for each measurement. After that, you get a note when two or more move outside it on the same night.</string>
+    <string name="onb_how_body">The first 7 nights teach NightBaseline your usual range for each measurement. After that, you get a note when two or more move outside it on the same night. You can change this in Settings.</string>
     <string name="onb_source_title">Where your nights come from</string>
     <string name="onb_source_body">Any app that writes sleep and heart rate to Health Connect works. Pick the one your watch or ring uses.</string>
     <string name="source_last_sync">Last sleep: %1$s</string>
@@ -219,7 +221,7 @@
     <string name="onb_perm_denied_body">Without them there is nothing to compare. Other measurements are optional.</string>
     <string name="onb_perm_partial">Some measurements are off. You can turn them on later in Settings.</string>
     <string name="onb_notif_title">A calm note in the morning</string>
-    <string name="onb_notif_body">Only when two or more measurements move outside your usual range on the same night.</string>
+    <string name="onb_notif_body">By default, only when two or more measurements move outside your usual range on the same night.</string>
     <string name="onb_notif_allow">Allow notifications</string>
     <plurals name="onb_ready_history_title">
         <item quantity="one">Found %1$s past night</item>
@@ -239,11 +241,16 @@
     <string name="settings_notif_blocked">Turned off in system settings</string>
     <string name="settings_sens_preview_learning">A preview appears after the learning period.</string>
     <string name="sens_fewer">Fewer notes</string>
-    <string name="sens_fewer_desc">Only larger changes count, so you get fewer notes. Two measurements still need to move.</string>
+    <string name="sens_fewer_desc">Only larger changes count, so you get fewer notes.</string>
     <string name="sens_balanced">Balanced</string>
-    <string name="sens_balanced_desc">Recommended. Clear changes count. Two measurements need to move.</string>
+    <string name="sens_balanced_desc">Recommended. Clear changes count.</string>
     <string name="sens_more">More notes</string>
-    <string name="sens_more_desc">Smaller changes count too, so you get more notes. Two measurements still need to move.</string>
+    <string name="sens_more_desc">Smaller changes count too, so you get more notes.</string>
+    <string name="note_threshold_header">Notify when</string>
+    <string name="note_threshold_two">Two or more measurements move</string>
+    <string name="note_threshold_two_desc">Recommended. One measurement often moves on its own.</string>
+    <string name="note_threshold_one">Any measurement moves</string>
+    <string name="note_threshold_one_desc">More notes. Sleep duration counts only together with another measurement.</string>
     <plurals name="sens_preview">
         <item quantity="one">With this setting, %1$s of your last %2$s nights would have sent a note.</item>
         <item quantity="other">With this setting, %1$s of your last %2$s nights would have sent a note.</item>
@@ -269,7 +276,7 @@
     <string name="explainer_learning">It needs 7 nights to start. Nights shorter than 3 hours and nights without readings are left out.</string>
     <string name="explainer_outside">A night counts as outside when it is clearly away from your middle value, both compared with your normal variation and by a minimum amount, so tiny changes don\'t count.</string>
     <string name="explainer_meaning_title">What \"outside your usual range\" means</string>
-    <string name="explainer_meaning">It means a measurement was different from your own recent nights. It isn\'t a diagnosis. One measurement often moves on its own; when two or more move on the same night, NightBaseline sends a note. Late meals, alcohol, travel, hard training, a cold, new medication or how the device sits can all play a part.</string>
+    <string name="explainer_meaning">It means a measurement was different from your own recent nights. It isn\'t a diagnosis. One measurement often moves on its own, so by default NightBaseline sends a note only when two or more move on the same night. You can change this in Settings. Late meals, alcohol, travel, hard training, a cold, new medication or how the device sits can all play a part.</string>
     <string name="explainer_care">If you feel unwell or are worried, talk to a health professional.</string>
     <string name="disclaimer_short">Not a medical device.</string>
     <string name="disclaimer_full">NightBaseline is not a medical device. It doesn\'t diagnose, treat or prevent any condition and can\'t tell you whether you are ill. It only compares your night measurements with your own recent nights.</string>

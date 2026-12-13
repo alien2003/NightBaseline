@@ -67,6 +67,27 @@ class UiTextWordingTest {
     }
 
     @Test
+    fun `with a threshold of one a quiet night explains sleep duration alone and History says no note`() {
+        val sleepOnly =
+            moved(listOf(MetricId.SLEEP_DURATION)).copy(
+                state = NightState.SomeMoved,
+                metrics = listOf(MetricUi(MetricId.SLEEP_DURATION, MetricState.Lower, 250.0, RangeUi(380.0, 500.0, 440.0, 28))),
+                deviating = 0,
+                threshold = 1,
+            )
+        for (t in listOf(en, ru)) {
+            assertEquals(t.string(R.string.state_some_body_alone, t.name(MetricId.SLEEP_DURATION)), t.nightBody(sleepOnly, "S"))
+            assertEquals(t.string(R.string.history_status_quiet), t.nightStatusLabel(sleepOnly))
+        }
+        // A stored evaluation from before the switch (heart rate counted, below two) never gets the sleep sentence.
+        val stale = moved(listOf(MetricId.SLEEPING_HR)).copy(state = NightState.SomeMoved, threshold = 1)
+        assertEquals(en.string(R.string.state_some_body), en.nightBody(stale, "S"))
+        // The default threshold keeps the counted label.
+        val two = moved(listOf(MetricId.SLEEPING_HR)).copy(state = NightState.SomeMoved, threshold = 2)
+        assertEquals(en.plural(R.plurals.history_status_moved, 1, en.int(1)), en.nightStatusLabel(two))
+    }
+
+    @Test
     fun `a lower value on an ignored side says lower in both languages`() {
         val metric = MetricUi(MetricId.RESPIRATORY_RATE, MetricState.SideIgnoredLower, 13.7, RangeUi(13.8, 15.4, 14.6, 28))
         assertEquals(en.string(R.string.metric_detail_side_ignored_lower, en.name(MetricId.RESPIRATORY_RATE)), en.detail(metric, "S"))

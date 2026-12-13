@@ -3,7 +3,7 @@
      arguments). Keep the key set in sync with values/strings.xml. -->
 <resources>
     <string name="channel_night_results_name">Результаты ночи</string>
-    <string name="channel_night_results_desc">Заметка утром, если два или больше показателя вышли за пределы обычного диапазона.</string>
+    <string name="channel_night_results_desc">Заметка утром, если показатели вышли за пределы обычного диапазона.</string>
     <string name="channel_data_access_name">Проблемы с чтением данных</string>
     <string name="channel_data_access_desc">Когда NightBaseline не может прочитать ваши ночи, например после выключения доступа.</string>
 

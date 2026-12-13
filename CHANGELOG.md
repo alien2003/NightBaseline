@@ -10,6 +10,14 @@ section are absolute ([docs/development.md](docs/development.md#releases)).
 
 ## [Unreleased]
 
+### Added
+
+- **You can get a note when any one measurement moves.** Settings → Sensitivity → "Notify when" has two choices: "Two
+  or more measurements move" (the default, as before) and "Any measurement moves". It works with every sensitivity
+  preset. Sleep duration on its own still sends no note: it counts only together with another measurement. After a
+  change, your past nights are compared again on the phone without sending notes, and the preview line counts with the
+  new choice ([ADR 0014](https://github.com/alien2003/NightBaseline/blob/main/docs/adr/0014-notify-on-one-measurement.md)).
+
 ## [0.1.5] - 2026-11-30
 
 Smoother back gestures and page changes, most of all from Settings pages.

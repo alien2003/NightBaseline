@@ -24,6 +24,7 @@
     <string name="setup_expect_range">After 7 nights: each measurement gets its usual range.</string>
     <string name="setup_expect_adjust">Over the next weeks: the range keeps adjusting and uses up to 28 nights.</string>
     <string name="setup_expect_notes">From then on: a calm note when two or more measurements move outside it on the same night.</string>
+    <string name="setup_expect_notes_one">From then on: a calm note when any measurement moves outside it.</string>
     <string name="setup_expect_step_now">%1$s Now.</string>
 
     <!-- Settings -->
@@ -34,6 +35,7 @@
     <string name="setup_notif_perm_not_asked">Not allowed yet. Tap to allow.</string>
     <string name="setup_notif_perm_blocked">Turned off in system settings. Tap to open them.</string>
     <string name="setup_notif_results_summary">A note in the morning when two or more measurements move.</string>
+    <string name="setup_notif_results_summary_one">A note in the morning when any measurement moves.</string>
     <string name="setup_notif_problems_summary">For example when access to Health Connect was turned off.</string>
     <string name="setup_sens_intro">Choose how readily a measurement counts as outside your usual range.</string>
     <string name="setup_glass_on_now">On now</string>

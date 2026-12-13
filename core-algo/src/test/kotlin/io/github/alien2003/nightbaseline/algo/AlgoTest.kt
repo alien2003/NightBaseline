@@ -285,6 +285,24 @@ class EvaluatorTest {
     }
 
     @Test
+    fun `with a threshold of one a single physiological metric notifies, sleep duration alone still does not`() {
+        val one = p.copy(minDeviatingMetrics = 1)
+        assertEquals(emptyList<String>(), one.validate())
+        val day = d0.plusDays(20)
+        val hr = Evaluator.evaluate(summary(day, 64.0, 14.2, 96.0), history, one)
+        assertEquals(NightStatus.DEVIATIONS, hr.status)
+        assertEquals(1, hr.deviating)
+        assertTrue(hr.notify)
+        val sleepOnly = Evaluator.evaluate(summary(day, 56.0, 14.2, 96.5, minutes = 250.0), history, one)
+        assertEquals(NightStatus.SOME_DEVIATIONS, sleepOnly.status)
+        assertEquals(0, sleepOnly.deviating)
+        assertTrue(!sleepOnly.notify)
+        val highSpo2 = Evaluator.evaluate(summary(day, 56.0, 14.2, 100.0), history, one)
+        assertTrue(!highSpo2.notify, "a non-counting direction never notifies")
+        assertEquals(NightStatus.ALL_WITHIN, Evaluator.evaluate(summary(day, 56.0, 14.2, 96.5), history, one).status)
+    }
+
+    @Test
     fun `ambiguous night is not evaluated`() {
         val n = summary(d0.plusDays(20), 70.0, 18.0, 90.0).copy(ambiguous = true)
         assertEquals(NightStatus.AMBIGUOUS_NIGHT, Evaluator.evaluate(n, history, p).status)

@@ -9,6 +9,7 @@ import io.github.alien2003.nightbaseline.data.hc.HcAvailability
 import io.github.alien2003.nightbaseline.data.hc.HcPermissions
 import io.github.alien2003.nightbaseline.data.local.RunLogKind
 import io.github.alien2003.nightbaseline.data.local.settings.AppSettings
+import io.github.alien2003.nightbaseline.data.local.settings.NotifyThreshold
 import io.github.alien2003.nightbaseline.data.local.settings.SensitivityLevel
 import io.github.alien2003.nightbaseline.nav.AppRootViewModel
 import io.github.alien2003.nightbaseline.testing.TestApp
@@ -28,6 +29,7 @@ import io.github.alien2003.nightbaseline.ui.onboarding.OnboardingStep
 import io.github.alien2003.nightbaseline.ui.onboarding.OnboardingViewModel
 import io.github.alien2003.nightbaseline.ui.onboarding.PermissionStatus
 import io.github.alien2003.nightbaseline.ui.sample.SampleData
+import io.github.alien2003.nightbaseline.ui.settings.NoteThreshold
 import io.github.alien2003.nightbaseline.ui.settings.NotificationAccess
 import io.github.alien2003.nightbaseline.ui.settings.SensitivityPreset
 import io.github.alien2003.nightbaseline.ui.settings.SettingsViewModel
@@ -337,6 +339,37 @@ class ViewModelTest {
             assertEquals(SensitivityLevel.HIGH, app.settings.current.value.sensitivity)
             val more = vm.ui.ready { it?.sensitivity == SensitivityPreset.More }!!
             assertTrue(more.previewNotes!! >= state.previewNotes!!)
+        }
+
+    @Test
+    fun `the note threshold maps onto the stored setting, re-evaluates silently and the preview counts with it`() =
+        runTest {
+            val app = TestApp()
+            AppRootViewModel(app.data)
+            val vm = SettingsViewModel(SavedStateHandle(), app.data)
+            backgroundScope.launch { vm.ui.collect {} }
+            val two = vm.ui.ready { it != null }!!
+            assertEquals(NoteThreshold.TwoOrMore, two.noteThreshold)
+            assertNotNull(two.previewNotes)
+            val recomputedBefore = app.runLog.lines.count { it.kind == RunLogKind.RECOMPUTED }
+            val notifiedAtBefore = app.nights.all.map { it.notifiedAtMs }
+
+            vm.setNoteThreshold(NoteThreshold.AnyOne)
+            assertEquals(NotifyThreshold.ONE, app.settings.current.value.notifyThreshold)
+            val one = vm.ui.ready { it?.noteThreshold == NoteThreshold.AnyOne }!!
+            val params =
+                app.settings.current.value
+                    .algoParams()
+            assertEquals(1, params.minDeviatingMetrics)
+            assertEquals(SettingsViewModel.preview(app.settings.current.value, app.nights.all), one.previewNotes)
+            assertTrue(one.previewNotes!! > two.previewNotes!!, "the synthetic history has nights where one measurement moved")
+
+            // Stored nights follow the new parameters, recomputed once and silently.
+            assertTrue(app.nights.all.all { it.algoFingerprint == AlgoFingerprint.of(params) })
+            val history = app.nights.all.map { it.summary }
+            assertEquals(app.nights.all.map { Evaluator.evaluate(it.summary, history, params) }, app.nights.all.map { it.evaluation })
+            assertEquals(recomputedBefore + 1, app.runLog.lines.count { it.kind == RunLogKind.RECOMPUTED })
+            assertEquals(notifiedAtBefore, app.nights.all.map { it.notifiedAtMs }, "past nights are not notified")
         }
 
     @Test

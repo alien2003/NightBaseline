@@ -241,7 +241,7 @@ Glass and fallback are identical in every window size: the same component decide
 | No value this night | short horizontal dash | "No value last night" | `color.status.neutral` |
 | Not recorded by source | slashed circle | "Not recorded by {source}" | `color.status.neutral` |
 | Night: all within | circle with check | "All within your usual range" | `color.status.within` |
-| Night: one or more moved, below threshold (`S-SOME`) | rounded square with one triangle | "{k} moved" (`history_status_moved`) | `color.status.moved` (tonal) |
+| Night: one or more moved, below threshold (`S-SOME`) | rounded square with one triangle | "{k} moved" (`history_status_moved`, k = measurements that moved); row label and legend "Moved, no note" (`history_status_quiet`) when the note threshold is one | `color.status.moved` (tonal) |
 | Night: deviations (notified, `S-DEV`) | rounded square with two triangles | "{k} moved" | `color.status.moved` |
 | Night: learning | dotted ring | "Learning" | `color.status.neutral` |
 | Night: short | half-filled circle | "Short night" | `color.status.neutral` |
@@ -345,8 +345,8 @@ Compact, top to bottom:
    `detail_sleep_range_wide` as its metric line: "Your sleep length varies a lot from night to night, so your usual
    range is wide and only big changes are noticed."
 8. `ExplainerCard` "What 'outside your usual range' means": a change compared with your own recent nights, not a
-   diagnosis; one measurement moving is common; NightBaseline notifies only when two or more move in the same night;
-   common everyday reasons (late meal, alcohol, travel and time zones, intense exercise, a cold, new medication, how
+   diagnosis; one measurement moving is common, so by default NightBaseline notifies only when two or more move in
+   the same night, and this can be changed in Settings ("Notify when", ADR 0014); common everyday reasons (late meal, alcohol, travel and time zones, intense exercise, a cold, new medication, how
    the device sits on the wrist); "If you feel unwell or are worried, talk to a health professional." Copy:
    `explainer_meaning_title`, `explainer_meaning`, `explainer_care`.
 9. Source line (`detail_source_line`): "Measured by {source}. Last sync {time}."
@@ -414,10 +414,10 @@ view only, so "Back" is a text button under the other buttons there.
 | Step | Content | Primary action | Secondary |
 |---|---|---|---|
 | 1 welcome | App name, one line "Notices when your night measurements move outside your usual range." Three short points: reads once a day after sleep / compares with your own recent nights / everything stays on this phone, no internet. Disclaimer paragraph (full text). | "Get started" | - |
-| 2 how it works | Illustration: a band with points, one outside. "The first 7 nights teach NightBaseline your usual range. After that it tells you when two or more measurements move outside it." | "Next" | "Back" |
+| 2 how it works | Illustration: a band with points, one outside. "The first 7 nights teach NightBaseline your usual range. After that, you get a note when two or more move outside it on the same night. You can change this in Settings." (`onb_how_body`) | "Next" | "Back" |
 | 3 source | List of Health Connect sources that wrote sleep data in the last 30 days (`SourceRow`), default selection OHealth if present, otherwise the source with the most recent sleep session. Text: "Any app that writes sleep and heart rate to Health Connect works." If none found: state O-NOSOURCE. | "Use {source}" | "Back" |
 | 4 permissions | What will be read and why, one line per data type (sleep, heart rate, respiratory rate, oxygen saturation, HRV, skin temperature), plus "Read in the background" and "Read past data" (optional, lets the app use up to 60 days of earlier nights so the learning period can finish right away). Read-only, never writes. | "Allow in Health Connect" -> HC permission UI | "Back" |
-| 5 notifications | "Get a calm note in the morning when two or more measurements move outside your usual range." Android 13+: system permission prompt. | "Allow notifications" | "Not now" |
+| 5 notifications | "A calm note in the morning" / "By default, only when two or more measurements move outside your usual range on the same night." (`onb_notif_title`, `onb_notif_body`) Android 13+: system permission prompt. | "Allow notifications" | "Not now" |
 | 6 ready | If past nights exist: "Found {n} past nights. Your usual range is ready." -> Home with results. Otherwise "Learning starts tonight." with `LearningProgress` at 0 of 7. | "Done" | - |
 
 Branches: Health Connect missing or needs an update (state E-HC), permissions denied (state E-PERM, onboarding
@@ -468,10 +468,18 @@ Compact (grouped solid cards, top bar large title "Settings"):
 
 Sensitivity screen: three presets as rows of one grouped card, each with one plain-language summary line and a
 trailing `NbRadio` (no outline, no weight change):
-- "Fewer notes": a value must be further from your usual range (z 3.0); 2 measurements must move.
-- "Balanced" (default): defaults of `AlgoParams` (z 2.5, 2 measurements).
-- "More notes": smaller changes count (z 2.0); 2 measurements must move.
-The presets change only the threshold z; the notification rule (two measurements) is the same for all three.
+- "Fewer notes": a value must be further from your usual range (z 3.0).
+- "Balanced" (default): defaults of `AlgoParams` (z 2.5).
+- "More notes": smaller changes count (z 2.0).
+The presets change only the threshold z. Under them, a second grouped card under its own section header "Notify when"
+(`note_threshold_header`; the same pattern as Theme and Glass effects, `coloros-conformance.md` L8) holds two
+single-choice rows with a summary line and a trailing `NbRadio` (ADR 0014):
+- "Two or more measurements move" (default): "Recommended. One measurement often moves on its own."
+  (`minDeviatingMetrics` 2).
+- "Any measurement moves": "More notes. Sleep duration counts only together with another measurement."
+  (`minDeviatingMetrics` 1).
+The choice is independent of the preset and stored as `AppSettings.notifyThreshold`. Changing it, like changing the
+preset, re-evaluates stored nights silently (no notes for past nights); the preview line counts with both.
 Below: "Advanced" (collapsed): range window 14–28 nights (stepper), per-metric switches "Use for comparison" for each
 metric the source provides. A preview line: "With these settings, {k} of your last 30 nights would have sent a note."
 (computed locally from stored nights). "Reset to default" -> `GlassDialog` confirmation.

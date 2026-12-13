@@ -163,7 +163,13 @@ fun HistoryLegend(
     val entries =
         listOf(
             NightState.AllWithin to text.string(R.string.history_status_all),
-            NightState.SomeMoved to text.plural(R.plurals.history_status_moved, 1, text.int(1)),
+            // With a threshold of one, "1 moved" names the noted nights, so the quiet ones get their own words.
+            NightState.SomeMoved to
+                if (threshold <= 1) {
+                    text.string(R.string.history_status_quiet)
+                } else {
+                    text.plural(R.plurals.history_status_moved, 1, text.int(1))
+                },
             NightState.Moved to text.plural(R.plurals.history_status_moved, threshold, text.int(threshold)),
             NightState.Learning to text.string(R.string.history_status_learning),
             NightState.Short to text.string(R.string.history_status_short),

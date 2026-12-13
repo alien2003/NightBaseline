@@ -11,6 +11,7 @@ import io.github.alien2003.nightbaseline.data.hc.HcAvailability
 import io.github.alien2003.nightbaseline.data.local.NightRecord
 import io.github.alien2003.nightbaseline.data.local.settings.AppSettings
 import io.github.alien2003.nightbaseline.data.local.settings.GlassMode
+import io.github.alien2003.nightbaseline.data.local.settings.NotifyThreshold
 import io.github.alien2003.nightbaseline.data.local.settings.SensitivityLevel
 import io.github.alien2003.nightbaseline.data.local.settings.ThemeMode
 import io.github.alien2003.nightbaseline.ui.material.GlassPreference
@@ -97,6 +98,7 @@ class SettingsViewModel
                     notifyProblems = s.problemNotificationsEnabled,
                     notificationAccess = access?.notifications ?: NotificationAccess.Allowed,
                     sensitivity = presetOf(s.sensitivity),
+                    noteThreshold = noteThresholdOf(s.notifyThreshold),
                     previewNotes = preview(s, records),
                     previewNights = records.size.coerceIn(1, SettingsState.PREVIEW_NIGHTS),
                     theme = themeOf(s.theme),
@@ -186,6 +188,9 @@ class SettingsViewModel
         /** Sensitivity preset. */
         fun setSensitivity(preset: SensitivityPreset) = launch { data.settingsRepository.setSensitivity(levelOf(preset)) }
 
+        /** "Notify when": how many measurements must move for a note. */
+        fun setNoteThreshold(threshold: NoteThreshold) = launch { data.settingsRepository.setNotifyThreshold(notifyThresholdOf(threshold)) }
+
         /** Theme. */
         fun setTheme(theme: ThemeChoice) =
             launch {
@@ -269,6 +274,20 @@ class SettingsViewModel
                     SensitivityPreset.Fewer -> SensitivityLevel.LOW
                     SensitivityPreset.Balanced -> SensitivityLevel.STANDARD
                     SensitivityPreset.More -> SensitivityLevel.HIGH
+                }
+
+            /** Screen choice of a stored note threshold. */
+            fun noteThresholdOf(threshold: NotifyThreshold): NoteThreshold =
+                when (threshold) {
+                    NotifyThreshold.ONE -> NoteThreshold.AnyOne
+                    NotifyThreshold.TWO -> NoteThreshold.TwoOrMore
+                }
+
+            /** Stored note threshold of a screen choice. */
+            fun notifyThresholdOf(threshold: NoteThreshold): NotifyThreshold =
+                when (threshold) {
+                    NoteThreshold.AnyOne -> NotifyThreshold.ONE
+                    NoteThreshold.TwoOrMore -> NotifyThreshold.TWO
                 }
 
             private fun themeOf(mode: ThemeMode): ThemeChoice =

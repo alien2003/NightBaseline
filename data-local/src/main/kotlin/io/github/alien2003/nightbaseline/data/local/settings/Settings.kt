@@ -31,6 +31,18 @@ enum class SensitivityLevel(
     HIGH(2.0),
 }
 
+/** How many measurements must move outside the usual range on one night before a note is sent. */
+enum class NotifyThreshold(
+    /** [AlgoParams.minDeviatingMetrics]. */
+    val minDeviatingMetrics: Int,
+) {
+    /** Any one measurement (sleep length still counts only together with a physiological one). */
+    ONE(1),
+
+    /** The default: two or more (ALGORITHM.md section 6). */
+    TWO(2),
+}
+
 /** Translucent ("glass") surfaces of the UI. */
 enum class GlassMode {
     /** On when the device renders blur well (decided by the app). */
@@ -72,9 +84,12 @@ data class AppSettings(
     val notificationBannerDismissedAtMs: Long? = null,
     /** The one-time "your usual range is ready" banner was dismissed. */
     val rangeReadySeen: Boolean = false,
+    /** How many measurements must move on one night for a note. */
+    val notifyThreshold: NotifyThreshold = NotifyThreshold.TWO,
 ) {
-    /** Algorithm parameters for these settings: [base] with the sensitivity's z threshold. */
-    fun algoParams(base: AlgoParams = AlgoParams()): AlgoParams = base.copy(zThreshold = sensitivity.zThreshold)
+    /** Algorithm parameters for these settings: [base] with the sensitivity's z threshold and the note threshold. */
+    fun algoParams(base: AlgoParams = AlgoParams()): AlgoParams =
+        base.copy(zThreshold = sensitivity.zThreshold, minDeviatingMetrics = notifyThreshold.minDeviatingMetrics)
 
     /** Defaults. */
     companion object {
@@ -96,6 +111,9 @@ interface SettingsRepository {
 
     /** Sets [AppSettings.sensitivity]. */
     suspend fun setSensitivity(level: SensitivityLevel)
+
+    /** Sets [AppSettings.notifyThreshold]. */
+    suspend fun setNotifyThreshold(threshold: NotifyThreshold)
 
     /** Sets [AppSettings.onboardingDone]. */
     suspend fun setOnboardingDone(done: Boolean)
@@ -145,6 +163,10 @@ class DataStoreSettingsRepository
             store.edit { it[Keys.SENSITIVITY] = level.name }
         }
 
+        override suspend fun setNotifyThreshold(threshold: NotifyThreshold) {
+            store.edit { it[Keys.NOTIFY_THRESHOLD] = threshold.name }
+        }
+
         override suspend fun setOnboardingDone(done: Boolean) {
             store.edit { it[Keys.ONBOARDING] = done }
         }
@@ -181,6 +203,8 @@ class DataStoreSettingsRepository
                 theme = ThemeMode.entries.firstOrNull { it.name == p[Keys.THEME] } ?: defaults.theme,
                 notificationBannerDismissedAtMs = p[Keys.NOTIF_BANNER_DISMISSED],
                 rangeReadySeen = p[Keys.RANGE_READY_SEEN] ?: defaults.rangeReadySeen,
+                notifyThreshold =
+                    NotifyThreshold.entries.firstOrNull { it.name == p[Keys.NOTIFY_THRESHOLD] } ?: defaults.notifyThreshold,
             )
         }
 
@@ -194,6 +218,7 @@ class DataStoreSettingsRepository
             val THEME = stringPreferencesKey("theme")
             val NOTIF_BANNER_DISMISSED = longPreferencesKey("notification_banner_dismissed_at")
             val RANGE_READY_SEEN = booleanPreferencesKey("range_ready_seen")
+            val NOTIFY_THRESHOLD = stringPreferencesKey("notify_threshold")
         }
 
         /** Constants. */

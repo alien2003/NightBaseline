@@ -131,7 +131,7 @@ private fun SinglePaneLearning(
         ) {
             LearningCard(state.night, state.source, onHowItWorks = actions.onHowItWorks, lastNightShort = state.lastNightShort)
             AlreadyVisible(state, columns, actions)
-            WhatToExpect()
+            WhatToExpect(state.night.threshold)
             Strip(state, actions, capped = false)
             DisclaimerFooter(onAbout = actions.onAbout)
         }
@@ -180,7 +180,7 @@ private fun TwoPaneLearning(
             verticalArrangement = Arrangement.spacedBy(NbDimens.cardGap),
         ) {
             LearningCard(state.night, state.source, onHowItWorks = actions.onHowItWorks, lastNightShort = state.lastNightShort)
-            WhatToExpect()
+            WhatToExpect(state.night.threshold)
             // In a narrow list pane the nights are not individually tappable (screens.md 4 HistoryStrip).
             Strip(state, actions, individualTargets = listWidth >= NbDimens.targetMin * 7 + NbDimens.cardPadding * 2)
             DisclaimerFooter(onAbout = actions.onAbout)
@@ -257,7 +257,7 @@ private fun TabletopLearning(
             }
             SecondaryButton(stringResource(R.string.action_how_it_works), onClick = actions.onHowItWorks)
             AlreadyVisible(state, columns = 1, actions)
-            WhatToExpect(Modifier.widthIn(max = NbDimens.textMax))
+            WhatToExpect(state.night.threshold, Modifier.widthIn(max = NbDimens.textMax))
             Strip(state, actions)
         }
     }

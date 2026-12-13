@@ -553,7 +553,11 @@ class UiText(
             }
 
             NightState.SomeMoved -> {
-                if (night.movedMetrics.size > 1 && night.threshold > 2) {
+                if (night.threshold <= 1 && night.deviating == 0) {
+                    // Nothing counted: only a non-physiological measurement (sleep duration) moved, which counts only
+                    // together with another one. Judged from the night itself, not only from the current threshold.
+                    string(R.string.state_some_body_alone, list(night.movedMetrics.map { name(it.metric) }))
+                } else if (night.movedMetrics.size > 1 && night.threshold > 2) {
                     string(R.string.state_some_body_many, int(night.threshold))
                 } else {
                     string(R.string.state_some_body)
@@ -601,21 +605,72 @@ class UiText(
             }
         }
 
+    /**
+     * History label of a quiet night (`S-SOME`). With a threshold of one "1 moved" names a noted night, so a quiet one
+     * says so (as the History legend); otherwise it counts what moved (the counted deviations can be 0 when sleep
+     * duration moved alone).
+     */
+    private fun quietLabel(night: NightUi): String =
+        if (night.threshold <= 1) {
+            string(R.string.history_status_quiet)
+        } else {
+            plural(R.plurals.history_status_moved, night.movedMetrics.size, int(night.movedMetrics.size))
+        }
+
     /** Short History label of a night (`history_status_*`). */
     fun nightStatusLabel(night: NightUi): String =
         when (night.state) {
-            NightState.AllWithin -> string(R.string.history_status_all)
-            NightState.SomeMoved, NightState.Moved -> plural(R.plurals.history_status_moved, night.deviating, int(night.deviating))
-            NightState.Learning, NightState.LearningStart -> string(R.string.history_status_learning)
-            NightState.Short -> string(R.string.history_status_short)
-            NightState.Ambiguous -> string(R.string.history_status_ambiguous)
-            NightState.NotEvaluated -> string(R.string.history_status_few)
-            NightState.NoData, NightState.Loading -> string(R.string.history_status_nodata)
-            NightState.NotSynced -> string(R.string.widget_waiting)
-            NightState.Permission -> string(R.string.status_access_off)
-            NightState.HealthConnectUpdate -> string(R.string.widget_update_needed)
-            NightState.SourceGone -> string(R.string.widget_choose_source)
-            NightState.HealthConnectNone -> string(R.string.state_hc_none_title)
+            NightState.AllWithin -> {
+                string(R.string.history_status_all)
+            }
+
+            NightState.SomeMoved -> {
+                quietLabel(night)
+            }
+
+            NightState.Moved -> {
+                plural(R.plurals.history_status_moved, night.deviating, int(night.deviating))
+            }
+
+            NightState.Learning, NightState.LearningStart -> {
+                string(R.string.history_status_learning)
+            }
+
+            NightState.Short -> {
+                string(R.string.history_status_short)
+            }
+
+            NightState.Ambiguous -> {
+                string(R.string.history_status_ambiguous)
+            }
+
+            NightState.NotEvaluated -> {
+                string(R.string.history_status_few)
+            }
+
+            NightState.NoData, NightState.Loading -> {
+                string(R.string.history_status_nodata)
+            }
+
+            NightState.NotSynced -> {
+                string(R.string.widget_waiting)
+            }
+
+            NightState.Permission -> {
+                string(R.string.status_access_off)
+            }
+
+            NightState.HealthConnectUpdate -> {
+                string(R.string.widget_update_needed)
+            }
+
+            NightState.SourceGone -> {
+                string(R.string.widget_choose_source)
+            }
+
+            NightState.HealthConnectNone -> {
+                string(R.string.state_hc_none_title)
+            }
         }
 
     /** Primary action label of a night state card, or null when the state has none. */

@@ -38,6 +38,7 @@ class SettingsRepositoryTest {
             assertTrue(s.notificationsEnabled)
             assertEquals(SensitivityLevel.STANDARD, s.sensitivity)
             assertEquals(GlassMode.AUTO, s.glassMode)
+            assertEquals(NotifyThreshold.TWO, s.notifyThreshold)
         }
 
     @Test
@@ -48,12 +49,33 @@ class SettingsRepositoryTest {
             repo.setSensitivity(SensitivityLevel.HIGH)
             repo.setOnboardingDone(true)
             repo.setGlassMode(GlassMode.OFF)
+            repo.setNotifyThreshold(NotifyThreshold.ONE)
 
             assertEquals(
-                AppSettings("org.example.source", false, SensitivityLevel.HIGH, onboardingDone = true, glassMode = GlassMode.OFF),
+                AppSettings(
+                    "org.example.source",
+                    false,
+                    SensitivityLevel.HIGH,
+                    onboardingDone = true,
+                    glassMode = GlassMode.OFF,
+                    notifyThreshold = NotifyThreshold.ONE,
+                ),
                 repo.settings.first(),
             )
         }
+
+    @Test
+    fun notifyThresholdMapsToMinDeviatingMetrics() {
+        assertEquals(1, AppSettings(notifyThreshold = NotifyThreshold.ONE).algoParams().minDeviatingMetrics)
+        assertEquals(2, AppSettings(notifyThreshold = NotifyThreshold.TWO).algoParams().minDeviatingMetrics)
+        // The default keeps the algorithm default; every threshold with every sensitivity gives valid parameters.
+        assertEquals(AlgoParams().minDeviatingMetrics, AppSettings().algoParams().minDeviatingMetrics)
+        NotifyThreshold.entries.forEach { t ->
+            SensitivityLevel.entries.forEach { s ->
+                assertEquals(emptyList<String>(), AppSettings(sensitivity = s, notifyThreshold = t).algoParams().validate())
+            }
+        }
+    }
 
     @Test
     fun blankSourceIsRejected() =

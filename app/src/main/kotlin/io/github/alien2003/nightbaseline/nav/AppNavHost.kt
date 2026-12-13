@@ -900,6 +900,7 @@ private fun SettingsDestination(
                 onNotifyResults = vm::setNotifyResults,
                 onNotifyProblems = vm::setNotifyProblems,
                 onSensitivity = vm::setSensitivity,
+                onNoteThreshold = vm::setNoteThreshold,
                 onTheme = vm::setTheme,
                 onGlass = vm::setGlass,
             )

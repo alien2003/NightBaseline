@@ -118,7 +118,7 @@ internal fun NotificationsGroup(
         SettingsRow(
             stringResource(R.string.settings_notif_results),
             onClick = { actions.onNotifyResults(!state.notifyResults) },
-            summary = if (blocked) blockedSummary else stringResource(R.string.setup_notif_results_summary),
+            summary = if (blocked) blockedSummary else stringResource(state.noteThreshold.notificationSummary),
             trailing = SettingsTrailing.Toggle(state.notifyResults && !blocked),
             enabled = !blocked,
             showDivider = true,
@@ -144,15 +144,15 @@ internal fun SensitivityRowGroup(
         SettingsRow(
             stringResource(state.sensitivity.title),
             onClick = { actions.onOpenPage(SettingsPage.Sensitivity) },
-            summary = stringResource(state.sensitivity.description),
+            summary = "${stringResource(state.sensitivity.description)} ${stringResource(state.noteThreshold.notificationSummary)}",
         )
     }
 }
 
 /**
- * The sensitivity presets as one grouped card of single-choice rows (`coloros-conformance.md` L8), then the preview
- * line (hidden while learning, `ST-SENS-LEARNING`). Used as the sub-screen (Compact), inline (Medium) and in the
- * detail pane.
+ * The sensitivity presets as one grouped card of single-choice rows (`coloros-conformance.md` L8), the "Notify when"
+ * card (one or two measurements, ADR 0014), then the preview line (hidden while learning, `ST-SENS-LEARNING`). Used
+ * as the sub-screen (Compact), inline (Medium) and in the detail pane.
  */
 @Composable
 internal fun SensitivityContent(
@@ -181,6 +181,19 @@ internal fun SensitivityContent(
                     stringResource(preset.description),
                     selected = preset == state.sensitivity,
                     onClick = { actions.onSensitivity(preset) },
+                    showDivider = i > 0,
+                )
+            }
+        }
+        // "Notify when" (ADR 0014): its own grouped card of single-choice rows under a section header, like the theme
+        // and glass cards of Appearance; the preview below counts with both choices.
+        SettingsGroup(stringResource(R.string.note_threshold_header), Modifier.selectableGroup()) {
+            NoteThreshold.entries.forEachIndexed { i, choice ->
+                PresetRow(
+                    stringResource(choice.title),
+                    stringResource(choice.description),
+                    selected = choice == state.noteThreshold,
+                    onClick = { actions.onNoteThreshold(choice) },
                     showDivider = i > 0,
                 )
             }

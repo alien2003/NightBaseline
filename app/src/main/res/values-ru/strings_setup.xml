@@ -20,6 +20,7 @@
     <string name="setup_expect_range">После 7 ночей: у каждого показателя появится обычный диапазон.</string>
     <string name="setup_expect_adjust">В следующие недели: диапазон продолжает уточняться и использует до 28 ночей.</string>
     <string name="setup_expect_notes">Дальше: спокойная заметка, когда за одну ночь два показателя или больше выходят за его пределы.</string>
+    <string name="setup_expect_notes_one">Дальше: спокойная заметка, когда любой показатель выходит за его пределы.</string>
     <string name="setup_expect_step_now">%1$s Сейчас.</string>
 
     <!-- Settings -->
@@ -30,6 +31,7 @@
     <string name="setup_notif_perm_not_asked">Пока не разрешено. Нажмите, чтобы разрешить.</string>
     <string name="setup_notif_perm_blocked">Выключено в настройках системы. Нажмите, чтобы открыть их.</string>
     <string name="setup_notif_results_summary">Заметка утром, когда два показателя или больше выходят за пределы.</string>
+    <string name="setup_notif_results_summary_one">Заметка утром, когда любой показатель выходит за пределы.</string>
     <string name="setup_notif_problems_summary">Например, когда доступ к Health Connect выключен.</string>
     <string name="setup_sens_intro">Выберите, насколько легко показатель считается вышедшим за обычный диапазон.</string>
     <string name="setup_glass_on_now">Сейчас включены</string>

@@ -12,9 +12,9 @@
 **What it does.** Once a day, after you wake up, NightBaseline reads last night's measurements from Health Connect
 (sleeping heart rate, respiratory rate, blood oxygen, sleep duration, and HRV and skin temperature if your source
 records them), compares each one with your own recent nights and shows whether they stayed within your usual range.
-When two or more measurements moved outside your usual range on the same night, it sends one calm note in the
-morning. Everything happens on the phone: the app has no internet permission and only reads from Health Connect. It
-is not a medical device and makes no diagnosis.
+When two or more measurements moved outside your usual range on the same night (or any one, if you choose so in
+Settings → Sensitivity), it sends one calm note in the morning. Everything happens on the phone: the app has no
+internet permission and only reads from Health Connect. It is not a medical device and makes no diagnosis.
 
 You need Android 9 or later, Health Connect, and a watch or ring app that writes sleep sessions and heart rate to
 Health Connect. The default and first tested source is OHealth (OPPO watches); any other source app should work.
@@ -72,8 +72,9 @@ synthetic nights ([docs/development.md](docs/development.md#screenshots)).
    plus or minus how much your nights normally vary. It needs 7 nights to start.
 5. **The result.** A measurement counts as outside when it is clearly away from your middle value, both statistically
    and by a minimum amount. Only the direction that matters counts: higher heart rate and respiratory rate, lower
-   blood oxygen and HRV. One measurement moving on its own is common and is only shown in the app; a note is sent
-   when two or more move on the same night. Sleep duration counts only together with another measurement.
+   blood oxygen and HRV. One measurement moving on its own is common and by default is only shown in the app; a note
+   is sent when two or more move on the same night. Under Settings → Sensitivity → "Notify when" you can choose a note
+   for any one measurement instead. Sleep duration counts only together with another measurement.
 
 Every rule and number is in [ALGORITHM.md](ALGORITHM.md), with the reasons and the validation: on synthetic people the
 default settings sent a false note on 0.05 % of normal nights and found 196 of 200 simulated episodes.

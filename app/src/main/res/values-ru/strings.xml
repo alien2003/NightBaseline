@@ -55,6 +55,7 @@
     </plurals>
     <string name="state_some_body">Один показатель сам по себе часто меняется. NightBaseline показывает это здесь, без уведомления.</string>
     <string name="state_some_body_many">Изменилось меньше %1$s, поэтому уведомления не было.</string>
+    <string name="state_some_body_alone">%1$s учитывается только вместе с другим показателем, поэтому уведомления не было.</string>
     <plurals name="state_dev_title">
         <item quantity="one">%1$s показатель вышел за пределы обычного диапазона</item>
         <item quantity="few">%1$s показателя вышли за пределы обычного диапазона</item>
@@ -179,6 +180,7 @@
     <string name="history_empty_body">После каждой ночи с данными о сне NightBaseline добавит её в этот список.</string>
     <string name="history_filter_empty">За этот период ни одна ночь не выходила за пределы обычного диапазона.</string>
     <string name="history_status_all">Всё как обычно</string>
+    <string name="history_status_quiet">Изменения без заметки</string>
     <plurals name="history_status_moved">
         <item quantity="one">Изменился %1$s</item>
         <item quantity="few">Изменились %1$s</item>
@@ -221,7 +223,7 @@
     <string name="onb_point_local">Всё остаётся на этом телефоне. Без доступа в интернет.</string>
     <string name="onb_start">Начать</string>
     <string name="onb_how_title">Как это работает</string>
-    <string name="onb_how_body">За первые 7 ночей NightBaseline узнаёт ваш обычный диапазон для каждого показателя. После этого вы получите заметку, если за одну ночь два или больше показателя выйдут за его пределы.</string>
+    <string name="onb_how_body">За первые 7 ночей NightBaseline узнаёт ваш обычный диапазон для каждого показателя. После этого вы получите заметку, если за одну ночь два или больше показателя выйдут за его пределы. Это можно изменить в настройках.</string>
     <string name="onb_source_title">Откуда берутся ваши ночи</string>
     <string name="onb_source_body">Подойдёт любое приложение, которое пишет сон и пульс в Health Connect. Выберите то, которым пользуются ваши часы или кольцо.</string>
     <string name="source_last_sync">Последний сон: %1$s</string>
@@ -243,7 +245,7 @@
     <string name="onb_perm_denied_body">Без них сравнивать нечего. Остальные показатели — по желанию.</string>
     <string name="onb_perm_partial">Часть показателей выключена. Их можно включить позже в настройках.</string>
     <string name="onb_notif_title">Спокойная заметка утром</string>
-    <string name="onb_notif_body">Только если за одну ночь два или больше показателя выйдут за пределы обычного диапазона.</string>
+    <string name="onb_notif_body">По умолчанию только если за одну ночь два или больше показателя выйдут за пределы обычного диапазона.</string>
     <string name="onb_notif_allow">Разрешить уведомления</string>
     <plurals name="onb_ready_history_title">
         <item quantity="one">Найдена %1$s прошлая ночь</item>
@@ -267,11 +269,16 @@
     <string name="settings_notif_blocked">Выключено в настройках системы</string>
     <string name="settings_sens_preview_learning">Предпросмотр появится после периода обучения.</string>
     <string name="sens_fewer">Реже</string>
-    <string name="sens_fewer_desc">Учитываются только более заметные изменения, поэтому заметок меньше. Измениться по-прежнему должны два показателя.</string>
+    <string name="sens_fewer_desc">Учитываются только более заметные изменения, поэтому заметок меньше.</string>
     <string name="sens_balanced">Сбалансированно</string>
-    <string name="sens_balanced_desc">Рекомендуется. Учитываются явные изменения. Измениться должны два показателя.</string>
+    <string name="sens_balanced_desc">Рекомендуется. Учитываются явные изменения.</string>
     <string name="sens_more">Чаще</string>
-    <string name="sens_more_desc">Учитываются и небольшие изменения, поэтому заметок больше. Измениться по-прежнему должны два показателя.</string>
+    <string name="sens_more_desc">Учитываются и небольшие изменения, поэтому заметок больше.</string>
+    <string name="note_threshold_header">Уведомлять, когда</string>
+    <string name="note_threshold_two">Изменились два показателя или больше</string>
+    <string name="note_threshold_two_desc">Рекомендуется. Один показатель часто меняется сам по себе.</string>
+    <string name="note_threshold_one">Изменился любой показатель</string>
+    <string name="note_threshold_one_desc">Заметок больше. Длительность сна учитывается только вместе с другим показателем.</string>
     <plurals name="sens_preview">
         <item quantity="one">С этой настройкой заметка пришла бы в %1$s из последних %2$s ночей.</item>
         <item quantity="few">С этой настройкой заметка пришла бы в %1$s из последних %2$s ночей.</item>
@@ -299,7 +306,7 @@
     <string name="explainer_learning">Для начала нужно 7 ночей. Ночи короче 3 часов и ночи без измерений не учитываются.</string>
     <string name="explainer_outside">Ночь считается вне диапазона, если значение заметно отличается от вашей медианы — и с учётом обычного разброса, и не меньше чем на минимальную величину, поэтому мелкие колебания не считаются.</string>
     <string name="explainer_meaning_title">Что значит «вне обычного диапазона»</string>
-    <string name="explainer_meaning">Это значит, что показатель отличался от ваших же недавних ночей. Это не диагноз. Один показатель часто меняется сам по себе; если за одну ночь изменились два или больше, NightBaseline присылает заметку. Свою роль могут играть поздний ужин, алкоголь, перелёт, тяжёлая тренировка, простуда, новое лекарство или то, как сидит устройство.</string>
+    <string name="explainer_meaning">Это значит, что показатель отличался от ваших же недавних ночей. Это не диагноз. Один показатель часто меняется сам по себе, поэтому по умолчанию NightBaseline присылает заметку, только если за одну ночь изменились два или больше. Это можно изменить в настройках. Свою роль могут играть поздний ужин, алкоголь, перелёт, тяжёлая тренировка, простуда, новое лекарство или то, как сидит устройство.</string>
     <string name="explainer_care">Если вы плохо себя чувствуете или беспокоитесь, обратитесь к врачу.</string>
     <string name="disclaimer_short">Не медицинское изделие.</string>
     <string name="disclaimer_full">NightBaseline не является медицинским изделием. Он не диагностирует, не лечит и не предотвращает заболевания и не может сказать, больны ли вы. Он только сравнивает ваши ночные показатели с вашими же недавними ночами.</string>

@@ -11,7 +11,7 @@ import java.time.LocalDate
 
 /**
  * The three sensitivity presets of `screens.md` 7.7, mapped onto the robust z threshold of ALGORITHM.md section 6
- * (`AlgoParams.zThreshold`); the notification rule (two measurements) is the same for all three.
+ * (`AlgoParams.zThreshold`); how many measurements must move for a note is the separate [NoteThreshold].
  */
 enum class SensitivityPreset(
     /** Robust z beyond which a measurement counts as outside. */
@@ -29,6 +29,27 @@ enum class SensitivityPreset(
 
     /** z 2.0: smaller changes count too. */
     More(2.0, R.string.sens_more, R.string.sens_more_desc),
+}
+
+/**
+ * "Notify when" on the Sensitivity screen (ADR 0014): how many measurements must move outside the usual range on one
+ * night for a note (`AlgoParams.minDeviatingMetrics`). Independent of the [SensitivityPreset].
+ */
+enum class NoteThreshold(
+    /** Measurements that must move. */
+    val count: Int,
+    /** Name. */
+    @param:StringRes val title: Int,
+    /** One plain-language line. */
+    @param:StringRes val description: Int,
+    /** The rule in one line, as the "Night results" switch and the Sensitivity row state it. */
+    @param:StringRes val notificationSummary: Int,
+) {
+    /** Two or more: the default. */
+    TwoOrMore(2, R.string.note_threshold_two, R.string.note_threshold_two_desc, R.string.setup_notif_results_summary),
+
+    /** Any one measurement. */
+    AnyOne(1, R.string.note_threshold_one, R.string.note_threshold_one_desc, R.string.setup_notif_results_summary_one),
 }
 
 /** Settings > Appearance > Theme. */
@@ -160,6 +181,8 @@ data class SettingsState(
     val notificationAccess: NotificationAccess = NotificationAccess.Allowed,
     /** Sensitivity preset. */
     val sensitivity: SensitivityPreset = SensitivityPreset.Balanced,
+    /** How many measurements must move for a note. */
+    val noteThreshold: NoteThreshold = NoteThreshold.TwoOrMore,
     /** Preview of the preset: notes over the last [previewNights] nights; null while learning (`ST-SENS-LEARNING`). */
     val previewNotes: Int? = null,
     /** Nights the preview looks at. */
@@ -238,6 +261,8 @@ data class SettingsActions(
     val onNotifyProblems: (Boolean) -> Unit = {},
     /** Choose a sensitivity preset. */
     val onSensitivity: (SensitivityPreset) -> Unit = {},
+    /** Choose how many measurements must move for a note. */
+    val onNoteThreshold: (NoteThreshold) -> Unit = {},
     /** Choose a theme. */
     val onTheme: (ThemeChoice) -> Unit = {},
     /** Choose the glass preference. */
