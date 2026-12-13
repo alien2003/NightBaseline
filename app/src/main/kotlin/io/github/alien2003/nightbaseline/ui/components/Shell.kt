@@ -59,7 +59,6 @@ import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -256,9 +255,9 @@ const val PANE_TITLE_TAG: String = "pane-title"
  * The end pane of a split layout (ADR 0013, decision 7). Its title sits in the band of the toolbar row: a row of the
  * top bar's resting toolbar height [barHeight] with the toolbar title's style and gaps, so the two pane titles share
  * one line. [barSubtitle] says the top bar shows a subtitle under its title: the title then keeps the room of one
- * subtitle line under it, so its top stays level with the bar title's instead of centring alone. The title keeps one
- * line (ellipsized; its heading semantics carry the whole text), so a long title never makes the band taller than the
- * toolbar row. The content follows `NbSpace.s3` (8 dp) below, at the same top as the start pane's first block, with
+ * subtitle line under it, so its top stays level with the bar title's instead of centring alone. Like the bar title it
+ * is never clipped (ADR 0005): a title too long for one line at a large font wraps and the band grows, as the bar does.
+ * The content follows `NbSpace.s3` (8 dp) below, at the same top as the start pane's first block, with
  * [spacing] between its children (the callers add no spacing of their own).
  *
  * The caller pads the pane by the status bar only (not by the bar), outside its scroll container so nothing scrolls
@@ -291,8 +290,6 @@ fun PaneSection(
                         title,
                         style = type.topBarTitle,
                         color = NbTheme.colors.onGlassPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag(PANE_TITLE_TAG).semantics { heading() },
                     )
                     if (barSubtitle) {

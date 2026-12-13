@@ -75,8 +75,8 @@ only path into the two-pane screens on the owner's device.
    block, whose section header drops its 12 dp gap above. History's two-pane list drops the 12 dp gap above its
    first block for the same reason. The shared top bar (with its glass) covers the start pane only, as History's
    already did, so its material never lies over the end pane's band; the end pane is clipped below the status bar.
-   The band's title keeps one line (ellipsized, the heading carries the whole text), so it never makes the band
-   taller than the row; under a bar subtitle (Home's learning and state cards) it keeps the room of one subtitle line,
+   Like the bar title, the band's title is never clipped (ADR 0005): when it does not fit one line at a large font it
+   wraps and the band grows, as the bar does, and only then the end pane starts lower; under a bar subtitle (Home's learning and state cards) it keeps the room of one subtitle line,
    so its top stays level with the bar title. Without a large title the bar's height is re-measured at every size
    change, so unfolding a scrolled screen never keeps the Compact value. Putting the titles into the shared top bar was rejected: the bar would have to
    follow each pane's transition, and its height would depend on the selection. `CardAlignmentTest` checks the rule
