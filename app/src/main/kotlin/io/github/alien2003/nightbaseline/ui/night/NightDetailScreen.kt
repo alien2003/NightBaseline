@@ -232,6 +232,7 @@ private fun ColumnScope.NightBlocks(
     night: Boolean = true,
     tiles: Boolean = true,
     footer: Boolean = true,
+    firstInPane: Boolean = false,
 ) {
     if (night) {
         NbReveal(state.shownBanner) {
@@ -258,7 +259,7 @@ private fun ColumnScope.NightBlocks(
             maxWidth = maxWidth,
         )
     }
-    if (tiles) MeasurementBlocks(state, actions, columns, maxWidth)
+    if (tiles) MeasurementBlocks(state, actions, columns, maxWidth, first = firstInPane && !night)
     if (footer) DisclaimerFooter(onAbout = actions.onAbout)
 }
 
@@ -268,11 +269,12 @@ private fun MeasurementBlocks(
     actions: NightDetailActions,
     columns: Int,
     maxWidth: Dp,
+    first: Boolean = false,
 ) {
     if (!state.hasTiles) return
     val text = rememberUiText()
     val night = state.night
-    BlockHeading(stringResource(R.string.night_measurements), Modifier.widthIn(max = maxWidth))
+    BlockHeading(stringResource(R.string.night_measurements), Modifier.widthIn(max = maxWidth), first = first)
     if (night.windowNights > 0 && night.state != NightState.Learning) {
         NbText(
             text.plural(R.plurals.night_range_window, night.windowNights, text.int(night.windowNights)),
@@ -367,7 +369,7 @@ private fun BookNight(
                 .padding(end = if (fold.separating) NbSpace.s5 else layout.gutter, top = top, bottom = bottom),
             verticalArrangement = Arrangement.spacedBy(NbDimens.cardGap),
         ) {
-            if (state.hasTiles) NightBlocks(state, actions, 1, NbDimens.textMax, night = false)
+            if (state.hasTiles) NightBlocks(state, actions, 1, NbDimens.textMax, night = false, firstInPane = true)
         }
     }
 }

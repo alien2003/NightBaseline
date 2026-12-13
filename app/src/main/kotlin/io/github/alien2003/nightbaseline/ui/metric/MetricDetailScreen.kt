@@ -52,7 +52,6 @@ import io.github.alien2003.nightbaseline.ui.components.DisclaimerFooter
 import io.github.alien2003.nightbaseline.ui.components.GlassSheet
 import io.github.alien2003.nightbaseline.ui.components.MetricGlyphIcon
 import io.github.alien2003.nightbaseline.ui.components.NbCard
-import io.github.alien2003.nightbaseline.ui.components.NbIconButton
 import io.github.alien2003.nightbaseline.ui.components.NbIcons
 import io.github.alien2003.nightbaseline.ui.components.NbText
 import io.github.alien2003.nightbaseline.ui.components.PeriodSelector
@@ -277,17 +276,8 @@ fun MetricDetailPane(
     modifier: Modifier = Modifier,
     actions: MetricDetailActions = MetricDetailActions(),
 ) {
-    val text = rememberUiText()
+    // The metric name and the info button are the pane title (the caller's PaneSection, ADR 0013 decision 7).
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NbDimens.cardGap)) {
-        Row(Modifier.widthIn(max = NbDimens.chartMax).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            NbText(
-                text.name(state.metric.metric),
-                style = NbTheme.dataType.title,
-                color = NbTheme.colors.textPrimary,
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
-            NbIconButton(NbIcons.Info, text.string(R.string.a11y_range_info), onClick = actions.onOpenExplainer)
-        }
         if (paneWidth >= WIDE_PANE) {
             Column(
                 Modifier.widthIn(max = NbDimens.chartMax).fillMaxWidth(),

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.alien2003.nightbaseline.ui.components.ShellTopBar
 import io.github.alien2003.nightbaseline.ui.components.TitleColumn
@@ -51,6 +53,7 @@ internal fun ShellPage(
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
     column: TitleColumn? = null,
+    barWidth: ((startInset: Dp) -> Dp)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -71,11 +74,14 @@ internal fun ShellPage(
         overlay = overlay,
         topBar = { padding ->
             if (showBar) {
+                val startInset = padding.calculateStartPadding(direction)
                 Box(
                     Modifier
-                        .padding(start = padding.calculateStartPadding(direction))
+                        .padding(start = startInset)
+                        .then(barWidth?.let { Modifier.width(it(startInset)) } ?: Modifier)
                         .onSizeChanged { size ->
-                            if (scroll.value == 0) {
+                            // Without a large title the bar has one height: every measure counts (ScreenFrame).
+                            if (scroll.value == 0 || !large) {
                                 restingHeight = with(density) { size.height.toDp() - statusBar }.coerceAtLeast(0.dp)
                             }
                         },

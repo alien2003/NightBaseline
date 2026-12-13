@@ -62,6 +62,26 @@ only path into the two-pane screens on the owner's device.
    already hoisted above the layout switch (`layouts.md` 8.2), and Book <-> open now keeps the same composables, so
    the fold / unfold preservation of ADR 0011 (FoldBack, the parked pages) is unchanged. The interaction framework is
    untouched (no animation or scroll API outside `ui/interaction`; `tools/check-interaction.sh`).
+7. **Both halves start at one height (amendment, 0.1.6).** The owner saw on 0.1.6-beta.1 that the two halves did not
+   line up: the start pane's title is in the top bar's toolbar row, while the end pane put its own title (Home's
+   metric, History's night, the Settings section) first in the pane, below the bar, so everything on the right sat
+   one title row lower. Now the end pane's title sits in a band of the toolbar row (`PaneSection`): as tall as the
+   bar's resting toolbar row, the toolbar title style, on the row's centre line, with the pane's own actions (Home's
+   range info button, the Licenses back button) in the band. The content follows 8 dp below, at the same top as the
+   start pane's first block. The band belongs to the pane, not to the shared bar: it moves with the pane's switcher
+   and stack (another metric, night or section changes the title with its content; predictive back and the Pager
+   drag carry it), the bar keeps one height whatever is selected, and a pane without a title (the range explainer,
+   the Night detail measurements, Learning's "Already visible") keeps the content top by starting with its first
+   block, whose section header drops its 12 dp gap above. History's two-pane list drops the 12 dp gap above its
+   first block for the same reason. The shared top bar (with its glass) covers the start pane only, as History's
+   already did, so its material never lies over the end pane's band; the end pane is clipped below the status bar.
+   The band's title keeps one line (ellipsized, the heading carries the whole text), so it never makes the band
+   taller than the row; under a bar subtitle (Home's learning and state cards) it keeps the room of one subtitle line,
+   so its top stays level with the bar title. Without a large title the bar's height is re-measured at every size
+   change, so unfolding a scrolled screen never keeps the Compact value. Putting the titles into the shared top bar was rejected: the bar would have to
+   follow each pane's transition, and its height would depend on the selection. `CardAlignmentTest` checks the rule
+   on the split devices at font 1.0 and 1.35: every end pane title level with the bar title, an end pane
+   title on every list-detail screen, and the first content of both panes at one top.
 
 ### ColorOS 17 grounding
 

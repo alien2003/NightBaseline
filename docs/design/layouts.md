@@ -247,9 +247,11 @@ icons 24-33 dp; item hit areas 70-97 x 48-66 dp; the bar's hosting area is 88-12
 ### 4.3 Top bar
 
 `material.glass.topBar` once content is under it (transparent over the solid window background at rest). `Compact`: large title (about 112 dp) collapsing to 56 dp on scroll (the system apps measure
-129 -> 52 dp with font 1.35 **[verified: UI dumps]**). `Medium` and up: fixed 64 dp, title start-aligned to the first
-pane. In two-pane layouts each pane has its own title row inside the pane (solid), and the glass top bar only holds
-the section title and global actions. `CompactShort`, `WideShort`: fixed 48 dp, no large title. `Glance`: no top bar;
+129 -> 52 dp with font 1.35 **[verified: UI dumps]**). The split family (ADR 0013): a pinned 52 dp toolbar row
+(taller at large font), no large title, the title start-aligned to the list column. The end pane's title (the
+selected metric, night or section) sits in a band of the same row inside the end pane, in the toolbar title style,
+with the pane's own actions at its end; both panes' content starts 8 dp below the row, at one top (ADR 0013,
+decision 7). `CompactShort`, `WideShort`: fixed 48 dp, no large title. `Glance`: no top bar;
 the date line is the first content row, the "More" button sits at the end of it.
 
 ### 4.4 Sheets and dialogs

@@ -194,7 +194,7 @@ private fun TwoPaneLearning(
         ) {
             val columns = if (maxWidth >= TwoColumnMin) 2 else 1
             Column(Modifier.fillMaxSize().nbVerticalScroll(rememberPaneScrollState(), id = "learning-3").then(vertical)) {
-                AlreadyVisible(state, columns, actions)
+                AlreadyVisible(state, columns, actions, firstInPane = true)
             }
         }
     }

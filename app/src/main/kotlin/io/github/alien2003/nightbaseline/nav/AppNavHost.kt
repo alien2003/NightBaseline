@@ -22,8 +22,6 @@ import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -38,7 +36,6 @@ import io.github.alien2003.nightbaseline.R
 import io.github.alien2003.nightbaseline.algo.MetricId
 import io.github.alien2003.nightbaseline.data.hc.HcPermissions
 import io.github.alien2003.nightbaseline.ui.components.GlassSheet
-import io.github.alien2003.nightbaseline.ui.components.NbText
 import io.github.alien2003.nightbaseline.ui.components.SecondaryButton
 import io.github.alien2003.nightbaseline.ui.components.TopLevel
 import io.github.alien2003.nightbaseline.ui.history.HistoryAccess
@@ -818,13 +815,7 @@ private fun HistoryDestination(
                     ),
                     verticalArrangement = Arrangement.spacedBy(NbDimens.cardGap),
                 ) {
-                    // The pane's own title row (layouts.md 4.3): the night label, as the Night detail top bar shows it.
-                    NbText(
-                        rememberUiText().nightLabel(night),
-                        style = NbTheme.typography.title,
-                        color = NbTheme.colors.textPrimary,
-                        modifier = Modifier.semantics { heading() },
-                    )
+                    // The night label is the pane title, in the toolbar band (HistoryScreen's PaneSection, ADR 0013).
                     NightDetailContent(
                         detail,
                         NightDetailActions(

@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Brush
@@ -58,6 +59,7 @@ import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -81,6 +83,7 @@ import io.github.alien2003.nightbaseline.ui.material.shellRim
 import io.github.alien2003.nightbaseline.ui.material.shellSurface
 import io.github.alien2003.nightbaseline.ui.theme.NbDimens
 import io.github.alien2003.nightbaseline.ui.theme.NbShapes
+import io.github.alien2003.nightbaseline.ui.theme.NbSpace
 import io.github.alien2003.nightbaseline.ui.theme.NbTheme
 import io.github.alien2003.nightbaseline.ui.theme.ShellDimens
 import io.github.alien2003.nightbaseline.ui.theme.ShellShapes
@@ -218,9 +221,7 @@ private fun RowScope.ToolbarTitle(
 ) {
     val colors = NbTheme.colors
     val type = ShellTokens.type
-    // At a large font the title fills the toolbar: it keeps a gap above and below, so the bar grows instead of the
-    // collapsed title touching the content under it. At font 1.0 the 52 dp toolbar is unchanged.
-    val vertical = if (LocalDensity.current.fontScale > 1f) ShellDimens.toolbarTitleLargeFontGap else NbDimens.focusRingWidth
+    val vertical = toolbarTitleVertical()
     Column(
         Modifier
             .weight(1f)
@@ -236,6 +237,74 @@ private fun RowScope.ToolbarTitle(
             modifier = Modifier.testTag(TOP_BAR_TITLE_TAG).semantics { heading() },
         )
         subtitle?.let { NbText(it, style = type.subtitleSmall, color = colors.textTertiary) }
+    }
+}
+
+/**
+ * The gap above and below a toolbar title. At a large font the title fills the toolbar: it keeps a gap above and below,
+ * so the bar grows instead of the collapsed title touching the content under it. At font 1.0 the 52 dp toolbar is
+ * unchanged.
+ */
+@Composable
+private fun toolbarTitleVertical(): Dp =
+    if (LocalDensity.current.fontScale > 1f) ShellDimens.toolbarTitleLargeFontGap else NbDimens.focusRingWidth
+
+/** Test tag of an end-pane title ([PaneSection]); separate from [TOP_BAR_TITLE_TAG], which names one node per page. */
+const val PANE_TITLE_TAG: String = "pane-title"
+
+/**
+ * The end pane of a split layout (ADR 0013, decision 7). Its title sits in the band of the toolbar row: a row of the
+ * top bar's resting toolbar height [barHeight] with the toolbar title's style and gaps, so the two pane titles share
+ * one line. [barSubtitle] says the top bar shows a subtitle under its title: the title then keeps the room of one
+ * subtitle line under it, so its top stays level with the bar title's instead of centring alone. The title keeps one
+ * line (ellipsized; its heading semantics carry the whole text), so a long title never makes the band taller than the
+ * toolbar row. The content follows `NbSpace.s3` (8 dp) below, at the same top as the start pane's first block, with
+ * [spacing] between its children (the callers add no spacing of their own).
+ *
+ * The caller pads the pane by the status bar only (not by the bar), outside its scroll container so nothing scrolls
+ * under the status bar, keeps the shared top bar to the start pane (its material must not cover this band), and puts
+ * this inside the pane's transition (switcher, page) so the title moves with its content. [title] null keeps the band
+ * empty, so the content top stays the same. [onBack] adds a round back button before the title (a page deeper in the
+ * pane); [trailing] holds the pane's own actions.
+ */
+@Composable
+fun PaneSection(
+    title: String?,
+    barHeight: Dp,
+    modifier: Modifier = Modifier,
+    barSubtitle: Boolean = false,
+    onBack: (() -> Unit)? = null,
+    trailing: @Composable RowScope.() -> Unit = {},
+    spacing: Dp = NbDimens.cardGap,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val type = ShellTokens.type
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = barHeight), verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) {
+                ShellRoundButton(NbIcons.ArrowBack, contentDescription = stringResource(R.string.a11y_back), onClick = onBack)
+                Spacer(Modifier.width(ShellDimens.toolbarTitleGap - TargetInset))
+            }
+            Column(Modifier.weight(1f).padding(vertical = toolbarTitleVertical())) {
+                if (title != null) {
+                    NbText(
+                        title,
+                        style = type.topBarTitle,
+                        color = NbTheme.colors.onGlassPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag(PANE_TITLE_TAG).semantics { heading() },
+                    )
+                    if (barSubtitle) {
+                        // An empty line of the bar's subtitle style: exactly the room the bar's one-line subtitle takes.
+                        NbText(" ", style = type.subtitleSmall, maxLines = 1, modifier = Modifier.alpha(0f).clearAndSetSemantics {})
+                    }
+                }
+            }
+            trailing()
+        }
+        Spacer(Modifier.height(NbSpace.s3))
+        Column(verticalArrangement = Arrangement.spacedBy(spacing), content = content)
     }
 }
 

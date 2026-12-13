@@ -16,6 +16,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -23,6 +27,7 @@ import androidx.compose.ui.test.onRoot
 import io.github.alien2003.nightbaseline.catalog.CatalogConfig
 import io.github.alien2003.nightbaseline.catalog.CatalogFrame
 import io.github.alien2003.nightbaseline.ui.components.CARD_TAG
+import io.github.alien2003.nightbaseline.ui.components.PANE_TITLE_TAG
 import io.github.alien2003.nightbaseline.ui.components.ROW_TAG
 import io.github.alien2003.nightbaseline.ui.components.TOP_BAR_TITLE_TAG
 import io.github.alien2003.nightbaseline.ui.history.HistoryAccess
@@ -75,6 +80,12 @@ import kotlin.math.abs
  * - Other wide windows (the owner's unfolded inner screen, tabletop, tablets): a column may hold a tile grid, so each
  *   card either spans the whole column or is a grid cell flush with one of its edges next to a sibling on its row.
  *
+ * The split rule (owner's feedback on 0.1.6-beta.1, ADR 0013 decision 7): in a split layout the two halves start at
+ * the same height. Every end-pane title ([PANE_TITLE_TAG]) shares its top with the top bar title (1 dp, also under a
+ * bar subtitle), every list-detail screen has one, and the first content of each pane (a card, a row, a control or a
+ * text below the titles) starts at the same top (1 dp; a Settings section intro carries its own 8 dp gap). Metric
+ * detail is exempt from the content rule: its end column leads with drawn text hidden from semantics.
+ *
  * Covers Home, Night detail, Metric detail, History (list, calendar, access banner), Settings (main and sub-pages),
  * Learning and Onboarding. Writes the window at rest as `align-{screen}-{device}-font{scale}.png` for review.
  */
@@ -122,6 +133,7 @@ class CardAlignmentTest(
             write("align-$id-${device.id}-font%.1f".format(Locale.US, fontScale))
             failures += check(id, layout)
             failures += checkTitle(id)
+            failures += checkSplit(id, layout)
         }
         activity.finish()
         assertEquals("cards out of line on ${device.id} at font $fontScale", emptyList<String>(), failures)
@@ -251,6 +263,86 @@ class CardAlignmentTest(
         }
     }
 
+    /** The failures of the split rule on one screen (nothing outside a split layout). */
+    private fun checkSplit(
+        id: String,
+        layout: LayoutSpec,
+    ): List<String> {
+        val line = layout.split?.positionDp ?: return emptyList()
+        val barTitles = shownDp(hasTestTag(TOP_BAR_TITLE_TAG))
+        val paneTitles = shownDp(hasTestTag(PANE_TITLE_TAG))
+        val failures = mutableListOf<String>()
+        // List-detail screens title their end pane in the toolbar band, not at the content top (0.1.6-beta.1 had it there).
+        if (PANE_TITLED.any { id.startsWith(it) } && paneTitles.isEmpty()) failures += "$id: no end pane title in the toolbar band"
+        // A pane title is level with the bar title.
+        paneTitles.filter { t -> barTitles.none { near(it.top, t.top) } }.forEach { t ->
+            failures += "$id: pane title at ${fmt(t.top)} dp, top bar title at ${barTitles.joinToString { fmt(it.top) }} dp"
+        }
+        // Metric detail leads its end column with the chart summary, drawn text hidden from semantics (TalkBack reads
+        // the chart's description), so the first end node found is lower than what is drawn; its tops are reviewed
+        // on the written screenshots instead.
+        val below = (barTitles + paneTitles).maxOfOrNull { it.bottom } ?: 0f
+        if (SPLIT_PANES.any { id.startsWith(it) }) {
+            val (startTop, endTop) = paneContentTops(line, below)
+            val tolerance = if (id.startsWith("settings-")) SECTION_INTRO_TOLERANCE_DP else TOLERANCE_DP
+            when {
+                startTop == null || endTop == null -> {
+                    failures += "$id: no content found in a pane (start $startTop, end $endTop)"
+                }
+
+                abs(startTop - endTop) > tolerance -> {
+                    failures += "$id: start pane content at ${fmt(startTop)} dp, end pane content at ${fmt(endTop)} dp"
+                }
+            }
+        }
+        return failures
+    }
+
+    /**
+     * The top of the first content (a card, a row, a text, a described or clickable node) of the start and the end
+     * pane, below the title rows ([below]). Without a hinge the columns need not meet at the split [line]: a node
+     * belongs to the half its centre is in. The start pane begins at its first card column; a navigation rail (no
+     * cards) sits before it.
+     */
+    private fun paneContentTops(
+        line: Float,
+        below: Float,
+    ): Pair<Float?, Float?> {
+        val content =
+            shownDp(
+                SemanticsMatcher("content") { n ->
+                    val tag = n.config.getOrNull(SemanticsProperties.TestTag)
+                    val titled = tag == TOP_BAR_TITLE_TAG || tag == PANE_TITLE_TAG
+                    val tagged = tag == CARD_TAG || tag == ROW_TAG
+                    val described = SemanticsProperties.Text in n.config || SemanticsProperties.ContentDescription in n.config
+                    !titled && (tagged || described || SemanticsActions.OnClick in n.config)
+                },
+            )
+                // A subtitle hangs right under the bar title; the content starts 8 dp under the row.
+                .filter { it.top >= below + TITLE_ROW_SLACK_DP }
+        val start =
+            shownDp(hasTestTag(CARD_TAG) or hasTestTag(ROW_TAG)).filter { it.center.x < line }.minOfOrNull { it.left }
+                ?: return null to null
+        val startTop = content.filter { it.left >= start - TOLERANCE_DP && it.center.x < line }.minOfOrNull { it.top }
+        val endTop = content.filter { it.center.x >= line }.minOfOrNull { it.top }
+        return startTop to endTop
+    }
+
+    /** Bounds in dp of the placed, visible, non-empty nodes [matcher] finds. */
+    private fun shownDp(matcher: SemanticsMatcher): List<Rect> {
+        val density =
+            RuntimeEnvironment
+                .getApplication()
+                .resources.displayMetrics.density
+        val window = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        return compose
+            .onAllNodes(matcher, useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .filter { it.layoutInfo.isPlaced && it.boundsInRoot.overlaps(window) }
+            .map { it.boundsInRoot.let { r -> Rect(r.left / density, r.top / density, r.right / density, r.bottom / density) } }
+            .filter { it.width > 1f && it.height > 1f }
+    }
+
     /** Groups cards whose horizontal extents overlap (more than 1 dp) into columns. */
     private fun columns(cards: List<Rect>): List<List<Rect>> {
         val groups = mutableListOf<MutableList<Rect>>()
@@ -286,6 +378,18 @@ class CardAlignmentTest(
     /** The matrix. */
     companion object {
         private const val TOLERANCE_DP = 1f
+
+        /** A Settings section may lead with its intro text, which keeps its own 8 dp gap above. */
+        private const val SECTION_INTRO_TOLERANCE_DP = 9f
+
+        /** Content starts at least this far below the lowest title (the 52 dp row leaves 14 dp, then 8 dp). */
+        private const val TITLE_ROW_SLACK_DP = 4f
+
+        /** Screens with two panes in a split layout (Metric detail exempt, see the class comment; Onboarding has one). */
+        private val SPLIT_PANES = listOf("home-", "night-", "history-", "settings-", "learning-")
+
+        /** List-detail screens whose end pane has its own title in a split layout. */
+        private val PANE_TITLED = listOf("home-", "history-", "settings-")
 
         /** Screens with a top-level page title (pushed pages lead with the back button instead). */
         private val TOP_LEVEL = listOf("home-", "history-", "settings-main", "learning-")

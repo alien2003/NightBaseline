@@ -147,12 +147,14 @@ internal fun NotRecordedRow(
 /**
  * A ColorOS section header above a group of cards (conformance K2, T5, S2): 12 sp medium in `text.tertiary`, outside
  * the cards, its text 32 dp from the screen edge (16 dp inside the content column), about 24 dp below the previous
- * card and 8 dp above the next; heading semantics.
+ * card and 8 dp above the next; heading semantics. [first] (the first element of a split layout's pane) drops the gap
+ * above, so the pane starts at the same top as the other one (ADR 0013, decision 7).
  */
 @Composable
 internal fun BlockHeading(
     title: String,
     modifier: Modifier = Modifier,
+    first: Boolean = false,
 ) {
     NbText(
         title,
@@ -162,7 +164,7 @@ internal fun BlockHeading(
             modifier
                 .fillMaxWidth()
                 .padding(
-                    top = NbDataDimens.sectionHeaderTop,
+                    top = if (first) 0.dp else NbDataDimens.sectionHeaderTop,
                     start = NbDataDimens.sectionHeaderStart,
                     end = NbDataDimens.sectionHeaderStart,
                 ).semantics { heading() },

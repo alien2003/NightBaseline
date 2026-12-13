@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -43,6 +45,7 @@ import io.github.alien2003.nightbaseline.ui.components.NbCard
 import io.github.alien2003.nightbaseline.ui.components.NbIconButton
 import io.github.alien2003.nightbaseline.ui.components.NbIcons
 import io.github.alien2003.nightbaseline.ui.components.NbText
+import io.github.alien2003.nightbaseline.ui.components.PaneSection
 import io.github.alien2003.nightbaseline.ui.components.ShellRoundButton
 import io.github.alien2003.nightbaseline.ui.components.TitleColumn
 import io.github.alien2003.nightbaseline.ui.components.TopLevel
@@ -102,6 +105,7 @@ fun SettingsScreen(
         SourceChangeDialog(state, layout, actions)
         SetupAgainDialog(setupAgain, layout)
     }
+    val unsplitList = listPaneWidth()
     if (singlePane) {
         // Every page is a whole shell page (top bar, content and, on the list, the bar): a pushed sub-page and the
         // back preview move its title and back button with it, as a pushed screen does.
@@ -120,6 +124,8 @@ fun SettingsScreen(
         onSelectTab = onSelectTab,
         onBack = if (page == SettingsPage.Main) null else actions.onBack,
         column = if (twoPanes) TitleColumn.atStart(layout.gutter) else titleColumn(layout),
+        // Two panes: the bar covers the section list only, so its material never lies over the section's title band.
+        barWidth = if (twoPanes) { start -> settingsListWidth(layout, start, unsplitList) + layout.gutter } else null,
         overlay = { dialogs() },
     ) { padding ->
         when {
@@ -324,8 +330,7 @@ private fun TwoPaneSettings(
     val start = padding.calculateStartPadding(direction)
     // The start pane ends at the split line (the hinge in Book, the fixed proportion otherwise; ADR 0013).
     val fold = layout.split
-    val listWidth =
-        fold?.let { (it.positionDp - it.occludedDp / 2).dp - start - layout.gutter - NbDimens.hingeClearance } ?: listPaneWidth()
+    val listWidth = settingsListWidth(layout, start, listPaneWidth())
     Row(Modifier.fillMaxSize().padding(start = start)) {
         Column(
             Modifier
@@ -341,6 +346,10 @@ private fun TwoPaneSettings(
         // The detail pane: a section is an unordered peer of the others (Swap); a sub-page of a section (Licenses
         // under About) is a page deeper in the pane's own stack (Page), with its back gesture (ADR 0011).
         val section = state.page.section ?: state.section
+        // The pane title sits in the toolbar band (ADR 0013, decision 7): the pane is padded by the status bar only,
+        // and the band is as tall as the top bar's resting toolbar row (the content top minus the status bar and 8 dp).
+        val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val barHeight = (padding.calculateTopPadding() - statusBar - NbSpace.s3).coerceAtLeast(0.dp)
         NbSwitcher(section, key = { it }, modifier = Modifier.weight(1f).fillMaxHeight(), id = "settings-section") { shown ->
             val stack = if (shown == section && state.page == SettingsPage.Licenses) DETAIL_LICENSES else DETAIL_SECTION
             NbStackHost(stack = stack, key = { it }, onBack = actions.onBack, id = "settings-detail") { detail ->
@@ -348,19 +357,36 @@ private fun TwoPaneSettings(
                 Column(
                     Modifier
                         .fillMaxSize()
+                        // Outside the scroll: nothing scrolls under the status bar (the top bar ends at the list).
+                        .padding(top = statusBar)
                         .nbVerticalScroll(paneScroll, id = "settings-3")
-                        .padding(
-                            end = layout.gutter + padding.calculateEndPadding(direction),
-                            top = padding.calculateTopPadding(),
-                            bottom = padding.calculateBottomPadding(),
-                        ),
+                        .padding(end = layout.gutter + padding.calculateEndPadding(direction), bottom = padding.calculateBottomPadding()),
                 ) {
-                    SettingsContainer { DetailContent(state, actions, shown, licenses = detail == DetailPage.Licenses) }
+                    val licenses = detail == DetailPage.Licenses
+                    SettingsContainer {
+                        PaneSection(
+                            title = stringResource(if (licenses) pageTitle(SettingsPage.Licenses) else shown.title),
+                            barHeight = barHeight,
+                            onBack = if (licenses) actions.onBack else null,
+                        ) { DetailContent(state, actions, shown, licenses) }
+                    }
                 }
             }
         }
     }
 }
+
+/**
+ * Width of the section list's content: from the start gutter to 12 dp before the split line (ADR 0013), or [unsplit]
+ * without one.
+ */
+private fun settingsListWidth(
+    layout: LayoutSpec,
+    startInset: Dp,
+    unsplit: Dp,
+): Dp =
+    layout.split?.let { (it.positionDp - it.occludedDp / 2).dp - startInset - layout.gutter - NbDimens.hingeClearance }
+        ?: unsplit
 
 @Composable
 private fun listPaneWidth(): Dp {
@@ -397,7 +423,7 @@ private val DETAIL_SECTION = listOf(DetailPage.Section)
 
 private val DETAIL_LICENSES = listOf(DetailPage.Section, DetailPage.Licenses)
 
-/** Content of the detail pane: [section], or its sub-page (licenses) with a back row. */
+/** Content of the detail pane under its [PaneSection] title: [section], or its sub-page (licenses). */
 @Composable
 private fun DetailContent(
     state: SettingsState,
@@ -406,11 +432,9 @@ private fun DetailContent(
     licenses: Boolean,
 ) {
     if (licenses) {
-        BackRow(stringResource(pageTitle(SettingsPage.Licenses)), actions.onBack)
         LicensesContent(state)
         return
     }
-    PaneHeading(stringResource(section.title), Modifier.padding(top = NbSpace.s5))
     when (section) {
         SettingsSection.Source -> {
             SourceGroup(state, actions, title = false)

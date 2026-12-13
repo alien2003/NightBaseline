@@ -10,6 +10,13 @@ section are absolute ([docs/development.md](docs/development.md#releases)).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The two halves of the unfolded screen start at the same height.** On the half-open and open inner screen and on
+  tablets, the right half's title (the metric, night or Settings section) now sits on the same line as the left
+  half's title, and the content of both halves starts at one top
+  ([ADR 0013, decision 7](https://github.com/alien2003/NightBaseline/blob/v0.1.6-beta.2/docs/adr/0013-one-split-layout-family.md)).
+
 ## [0.1.6-beta.1] - 2026-12-13
 
 Pre-release for testing: a choice to get a note when any one measurement moves.

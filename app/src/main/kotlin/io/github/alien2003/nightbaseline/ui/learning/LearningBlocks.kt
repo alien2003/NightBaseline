@@ -38,6 +38,7 @@ import io.github.alien2003.nightbaseline.ui.components.NbIcon
 import io.github.alien2003.nightbaseline.ui.components.NbIcons
 import io.github.alien2003.nightbaseline.ui.components.NbText
 import io.github.alien2003.nightbaseline.ui.components.RangeBand
+import io.github.alien2003.nightbaseline.ui.home.BlockHeading
 import io.github.alien2003.nightbaseline.ui.interaction.nbClickable
 import io.github.alien2003.nightbaseline.ui.material.solidCard
 import io.github.alien2003.nightbaseline.ui.model.MetricUi
@@ -88,6 +89,7 @@ internal fun AlreadyVisible(
     columns: Int,
     actions: LearningActions,
     modifier: Modifier = Modifier,
+    firstInPane: Boolean = false,
 ) {
     val colors = NbTheme.colors
     val maxWidth = if (columns > 1) NbDimens.chartMax else NbDimens.textMax
@@ -95,19 +97,9 @@ internal fun AlreadyVisible(
         modifier.widthIn(max = maxWidth).fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(NbDimens.cardGap),
     ) {
-        // A ColorOS section header outside the card, the intro as grey text under it (conformance K2).
-        NbText(
-            stringResource(R.string.home_already_visible),
-            style = NbTheme.dataType.sectionHeader,
-            color = colors.textTertiary,
-            modifier =
-                Modifier
-                    .padding(
-                        top = NbDataDimens.sectionHeaderTop,
-                        start = NbDataDimens.sectionHeaderStart,
-                        end = NbDataDimens.sectionHeaderStart,
-                    ).semantics { heading() },
-        )
+        // A ColorOS section header outside the card, the intro as grey text under it (conformance K2). As the first
+        // element of a split layout's pane it starts at the pane top (ADR 0013, decision 7).
+        BlockHeading(stringResource(R.string.home_already_visible), first = firstInPane)
         val intro = if (state.nothingYet) R.string.setup_learning_visible_empty else R.string.setup_learning_visible_body
         NbText(
             stringResource(intro),

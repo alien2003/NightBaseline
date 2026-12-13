@@ -47,6 +47,7 @@ import io.github.alien2003.nightbaseline.ui.components.NbIconButton
 import io.github.alien2003.nightbaseline.ui.components.NbIcons
 import io.github.alien2003.nightbaseline.ui.components.NbText
 import io.github.alien2003.nightbaseline.ui.components.NightRow
+import io.github.alien2003.nightbaseline.ui.components.PaneSection
 import io.github.alien2003.nightbaseline.ui.components.ShellRoundButton
 import io.github.alien2003.nightbaseline.ui.components.ShellTopBar
 import io.github.alien2003.nightbaseline.ui.components.TitleColumn
@@ -129,9 +130,10 @@ fun HistoryScreen(
                         .then(if (arrangement.twoPanes) Modifier.width(arrangement.listPaneOuter) else Modifier)
                         .onSizeChanged { size ->
                             // Measured at rest only: the large title scrolls with the content (conformance C4), so
-                            // the content inset must not shrink while it collapses.
+                            // the content inset must not shrink while it collapses. Two panes have no large title:
+                            // every measure counts (an unfold while scrolled drops the Compact value).
                             val atRest = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
-                            if (atRest || barHeight == 0.dp) barHeight = with(density) { size.height.toDp() }
+                            if (atRest || barHeight == 0.dp || arrangement.twoPanes) barHeight = with(density) { size.height.toDp() }
                         },
                     actions.onView,
                     onToolbarHeight = { toolbarHeight = it },
@@ -170,6 +172,7 @@ fun HistoryScreen(
                         layout,
                         padding,
                         barHeight,
+                        toolbarHeight,
                         listState,
                     )
                 } else {
@@ -290,19 +293,28 @@ private class HistoryContent(
     /** The selection is drawn where the selected night is also shown in place. */
     private val showSelection: Boolean get() = arrangement.selectsInPlace
 
+    /**
+     * The gap above the first item: below a large title (one pane) 12 dp; in two panes none, so the list's first block
+     * starts at the same top as the detail pane's (ADR 0013, decision 7).
+     */
+    private val leadGap: Dp get() = if (arrangement.twoPanes) 0.dp else GAP
+
     fun LazyListScope.items(calendarMinHeight: Dp = 0.dp) {
         state.access?.let { access ->
-            item(key = "banner") { HistoryAccessBanner(access, onAction = { actions.onFixAccess(access) }, Modifier.padding(top = GAP)) }
+            item(
+                key = "banner",
+            ) { HistoryAccessBanner(access, onAction = { actions.onFixAccess(access) }, Modifier.padding(top = leadGap)) }
         }
+        val afterBanner = if (state.access != null) GAP else leadGap
         when {
             state.loading -> {
                 item(key = "loading") {
-                    HistorySkeleton(rows = SKELETON_ROWS, Modifier.widthIn(max = NbDimens.textMax).padding(top = GAP))
+                    HistorySkeleton(rows = SKELETON_ROWS, Modifier.widthIn(max = NbDimens.textMax).padding(top = afterBanner))
                 }
             }
 
             state.empty -> {
-                item(key = "empty") { EmptyHistory(Modifier.widthIn(max = NbDimens.textMax).padding(top = GAP)) }
+                item(key = "empty") { EmptyHistory(Modifier.widthIn(max = NbDimens.textMax).padding(top = afterBanner)) }
             }
 
             results.view == HistoryView.List -> {
@@ -310,7 +322,7 @@ private class HistoryContent(
             }
 
             else -> {
-                calendarItems(calendarMinHeight)
+                calendarItems(calendarMinHeight, firstGap = afterBanner)
             }
         }
     }
@@ -319,9 +331,9 @@ private class HistoryContent(
      * The one control row: the centred filter tab row (list view) and, without a top bar, the view switch at its end.
      * The calendar view has no filters; it keeps the row only for the view switch.
      */
-    private fun LazyListScope.controlRow(filters: Boolean) {
+    private fun LazyListScope.controlRow(filters: Boolean): Boolean {
         val viewButton = !arrangement.toggleInBar
-        if (!filters && !viewButton) return
+        if (!filters && !viewButton) return false
         item(key = "controls") {
             Row(Modifier.widthIn(max = NbDimens.textMax).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -330,6 +342,7 @@ private class HistoryContent(
                 if (viewButton) HistoryViewButton(state.view, actions.onView)
             }
         }
+        return true
     }
 
     private fun LazyListScope.listItems() {
@@ -373,8 +386,11 @@ private class HistoryContent(
      * The calendar, its legend and the preview as one block of at least [minHeight]: a month grid is short, and the
      * list must still scroll far enough for the large title to collapse fully into the toolbar title.
      */
-    private fun LazyListScope.calendarItems(minHeight: Dp) {
-        controlRow(filters = false)
+    private fun LazyListScope.calendarItems(
+        minHeight: Dp,
+        firstGap: Dp,
+    ) {
+        val top = if (controlRow(filters = false)) GAP else firstGap
         item(key = "calendar") {
             Column(fade.heightIn(min = minHeight), horizontalAlignment = Alignment.CenterHorizontally) {
                 HistoryCalendar(
@@ -385,7 +401,7 @@ private class HistoryContent(
                     onMonth = actions.onMonth,
                     selected = state.selectedNight?.wakeDate?.takeIf { showSelection || arrangement.previewBelowCalendar },
                     firstMonth = state.firstMonth,
-                    modifier = Modifier.padding(top = GAP),
+                    modifier = Modifier.padding(top = top),
                 )
                 HistoryLegend(
                     threshold = state.nights.firstOrNull()?.threshold ?: 2,
@@ -496,19 +512,27 @@ private fun TwoPaneHistory(
     layout: LayoutSpec,
     padding: PaddingValues,
     barHeight: Dp,
+    toolbarHeight: Dp,
     listState: LazyListState,
 ) {
     val arrangement = content.arrangement
     val start = padding.calculateLeftPadding(LayoutDirection.Ltr)
     val bottom = padding.calculateBottomPadding() + NbSpace.s5
     val fold = layout.split
-    // Two panes have no large title: the bar keeps one height, so both panes simply start below it.
-    Row(Modifier.fillMaxSize().padding(start = start, top = barHeight)) {
+    // In the split family the night's title sits in the toolbar band of the detail pane (ADR 0013, decision 7): the
+    // pane starts below the status bar (the bar height minus its toolbar row), the list pane below the whole bar.
+    // WideShort keeps the plain preview without a title.
+    val titled = layout.twoPanes
+    val toolbar = maxOf(toolbarHeight, ShellDimens.toolbar)
+    val paneTop = if (titled) (barHeight - toolbar).coerceAtLeast(0.dp) else barHeight
+    val text = rememberUiText()
+    // Two panes have no large title: the bar keeps one height, so the list simply starts below it.
+    Row(Modifier.fillMaxSize().padding(start = start)) {
         HistoryList(
             content,
             listState,
             PaddingValues(start = arrangement.listGutter, top = NbSpace.s3, bottom = bottom),
-            Modifier.width(arrangement.listWidth + arrangement.listGutter).fillMaxHeight(),
+            Modifier.padding(top = barHeight).width(arrangement.listWidth + arrangement.listGutter).fillMaxHeight(),
         )
         // At the split line the gap is the hinge (if any) plus 12 dp on each side; otherwise (WideShort) the pane spacer.
         Spacer(Modifier.width(if (fold != null) NbDimens.hingeClearance * 2 + fold.occludedDp.dp else PANE_SPACER))
@@ -516,15 +540,24 @@ private fun TwoPaneHistory(
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                .padding(top = paneTop)
                 .nbVerticalScroll(rememberPaneScrollState(), id = "history-1")
-                .padding(end = layout.gutter + padding.calculateRightPadding(LayoutDirection.Ltr), top = NbSpace.s3, bottom = bottom),
+                .padding(
+                    end = layout.gutter + padding.calculateRightPadding(LayoutDirection.Ltr),
+                    top = if (titled) 0.dp else NbSpace.s3,
+                    bottom = bottom,
+                ),
         ) {
             val night = content.state.selectedNight
             if (night != null && !content.state.loading) {
                 // Selecting another night (row, day, previous / next in the pane) is one change of the shown night: the
-                // Pager kind, newer nights from the end side (ADR 0011).
+                // Pager kind, newer nights from the end side (ADR 0011). The title pages with it.
                 NbSwitcher(night, key = { it.wakeDate }, id = "history-detail", order = compareBy { it.wakeDate }) {
-                    content.nightPreview(it, true)
+                    if (titled) {
+                        PaneSection(text.nightLabel(it), barHeight = toolbar) { content.nightPreview(it, true) }
+                    } else {
+                        content.nightPreview(it, true)
+                    }
                 }
             }
         }

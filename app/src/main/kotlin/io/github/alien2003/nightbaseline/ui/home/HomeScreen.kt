@@ -53,8 +53,11 @@ import io.github.alien2003.nightbaseline.ui.components.HistoryStrip
 import io.github.alien2003.nightbaseline.ui.components.InlineBanner
 import io.github.alien2003.nightbaseline.ui.components.LearningProgress
 import io.github.alien2003.nightbaseline.ui.components.LocalManualCheck
+import io.github.alien2003.nightbaseline.ui.components.NbIcons
 import io.github.alien2003.nightbaseline.ui.components.NbTextButton
 import io.github.alien2003.nightbaseline.ui.components.NightSummaryCard
+import io.github.alien2003.nightbaseline.ui.components.PaneSection
+import io.github.alien2003.nightbaseline.ui.components.ShellRoundButton
 import io.github.alien2003.nightbaseline.ui.components.ShellTopBar
 import io.github.alien2003.nightbaseline.ui.components.TitleColumn
 import io.github.alien2003.nightbaseline.ui.components.TopLevel
@@ -134,6 +137,8 @@ private fun HomeContent(
         onSelectTab = onSelectTab,
         modifier = modifier,
         column = homeTitleColumn(layout),
+        // Two panes: the bar covers the list pane only, so its material never lies over the detail pane's title band.
+        barWidth = if (layout.twoPanes) { start -> homeListWidth(layout, start) + layout.gutter } else null,
         actions = { debugAction?.invoke() },
     ) { padding, contentTop ->
         val tabletopFold = layout.horizontalFold
@@ -157,7 +162,7 @@ private fun HomeContent(
             }
 
             layout.twoPanes -> {
-                TwoPaneHome(state, layout, padding, contentTop, actions, scrollState)
+                TwoPaneHome(state, layout, padding, contentTop, actions, scrollState, barSubtitle = subtitle != null)
             }
 
             layout.mode == LayoutMode.WideShort -> {
@@ -190,6 +195,7 @@ internal fun ScreenFrame(
     largeTitle: Boolean = true,
     onBack: (() -> Unit)? = null,
     column: TitleColumn? = null,
+    barWidth: ((startInset: Dp) -> Dp)? = null,
     actions: @Composable () -> Unit = {},
     content: @Composable (PaddingValues, Dp) -> Unit,
 ) {
@@ -201,7 +207,8 @@ internal fun ScreenFrame(
     val statusBars = WindowInsets.statusBars
     val barHeight = shellToolbarHeight(short, large)
     // The bar grows with the font scale (title and subtitle never clip), so the content starts below its measured
-    // height at rest; while scrolling the measured value is kept so the content does not jump.
+    // height at rest; while a large title collapses the measured value is kept so the content does not jump. Without a
+    // large title the bar has one height, so every measure counts (an unfold while scrolled drops the Compact value).
     var restingBarHeight by remember { mutableStateOf(0.dp) }
     val contentTop = if (restingBarHeight > 0.dp) restingBarHeight else barHeight
     AppScaffold(
@@ -212,12 +219,14 @@ internal fun ScreenFrame(
         showBar = onBack == null,
         topBar = { contentPadding ->
             if (layout.mode != LayoutMode.Glance) {
+                val startInset = contentPadding.calculateStartPadding(LocalLayoutDirection.current)
                 Box(
                     Modifier
                         .testTag(SCREEN_TOP_BAR_TAG)
-                        .padding(start = contentPadding.calculateStartPadding(LocalLayoutDirection.current))
+                        .padding(start = startInset)
+                        .then(barWidth?.let { Modifier.width(it(startInset)) } ?: Modifier)
                         .onSizeChanged { size ->
-                            if (scroll.value == 0) {
+                            if (scroll.value == 0 || !large) {
                                 val statusBarPx = statusBars.getTop(density)
                                 restingBarHeight = with(density) { (size.height - statusBarPx).coerceAtLeast(0).toDp() }
                             }
@@ -278,6 +287,22 @@ internal fun Modifier.belowTopBar(
 ): Modifier =
     windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))
         .padding(top = barHeight + NbSpace.s3, bottom = bottom)
+
+/**
+ * Pads an end pane of a split layout by the status bar inset only (applied at layout time, like [belowTopBar]), outside
+ * its scroll container so nothing scrolls under the status bar: its [PaneSection] fills the toolbar band itself.
+ */
+@Composable
+internal fun Modifier.belowStatusBar(): Modifier = windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))
+
+/** Width of two-pane Home's list pane content: from the start gutter to 12 dp before the split line (ADR 0013). */
+internal fun homeListWidth(
+    layout: LayoutSpec,
+    startInset: Dp,
+): Dp {
+    val split = layout.split ?: splitLineOf(layout.widthDp, layout.gutter)
+    return (split.positionDp - split.occludedDp / 2).dp - startInset - layout.gutter - NbDimens.hingeClearance
+}
 
 /** Width left for content inside [padding] and the gutters. */
 @Composable
@@ -447,6 +472,7 @@ private fun TwoPaneHome(
     barHeight: Dp,
     actions: HomeActions,
     scroll: ScrollState,
+    barSubtitle: Boolean,
 ) {
     val direction = LocalLayoutDirection.current
     // The split line (ADR 0013): the hinge in Book, the fixed proportion otherwise; 12 dp clear of it on each side.
@@ -454,7 +480,7 @@ private fun TwoPaneHome(
     val start = padding.calculateStartPadding(direction)
     val end = padding.calculateEndPadding(direction)
     val bottom = padding.calculateBottomPadding() + NbSpace.s5
-    val listWidth = (split.positionDp - split.occludedDp / 2).dp - start - layout.gutter - NbDimens.hingeClearance
+    val listWidth = homeListWidth(layout, start)
     Row(
         Modifier
             .fillMaxSize()
@@ -476,14 +502,25 @@ private fun TwoPaneHome(
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                .belowStatusBar()
                 .nbVerticalScroll(rememberPaneScrollState(), id = "home-3")
-                .padding(end = if (split.separating) NbSpace.s5 else layout.gutter)
-                .belowTopBar(barHeight, bottom),
-            verticalArrangement = Arrangement.spacedBy(NbDimens.cardGap),
+                .padding(end = if (split.separating) NbSpace.s5 else layout.gutter, bottom = bottom),
         ) {
-            // Another metric in the detail pane is an unordered peer of the shown one: the Swap kind (ADR 0011).
+            // Another metric in the detail pane is an unordered peer of the shown one: the Swap kind (ADR 0011). The
+            // pane title moves with it, in the toolbar band (ADR 0013, decision 7).
             NbSwitcher(state, key = { it.detailMetric ?: Unit }, id = "home-detail") { shown ->
-                Column(verticalArrangement = Arrangement.spacedBy(NbDimens.cardGap)) { DetailPaneContent(shown, actions, layout) }
+                val metric = shown.metricsNight?.metrics?.firstOrNull { it.metric == shown.detailMetric }
+                val text = rememberUiText()
+                PaneSection(
+                    title = metric?.let { text.name(it.metric) },
+                    barHeight = barHeight,
+                    barSubtitle = barSubtitle,
+                    trailing = {
+                        if (metric != null) {
+                            ShellRoundButton(NbIcons.Info, text.string(R.string.a11y_range_info), onClick = actions.onHowItWorks)
+                        }
+                    },
+                ) { DetailPaneContent(shown, actions, layout) }
             }
         }
     }
