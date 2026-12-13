@@ -10,6 +10,10 @@ section are absolute ([docs/development.md](docs/development.md#releases)).
 
 ## [Unreleased]
 
+## [0.1.6-beta.2] - 2026-12-13
+
+Pre-release for testing: the two halves of the unfolded screen line up.
+
 ### Fixed
 
 - **The two halves of the unfolded screen start at the same height.** On the half-open and open inner screen and on
@@ -357,7 +361,8 @@ a medical device.
 - Release APKs are signed with one release key; certificate SHA-256
   `26:EC:1D:EC:35:93:AD:CE:D2:68:BB:64:1E:CB:74:7B:2E:8B:15:42:D5:66:24:78:20:2F:E0:C6:B1:F4:D3:77`.
 
-[Unreleased]: https://github.com/alien2003/NightBaseline/compare/v0.1.6-beta.1...HEAD
+[Unreleased]: https://github.com/alien2003/NightBaseline/compare/v0.1.6-beta.2...HEAD
+[0.1.6-beta.2]: https://github.com/alien2003/NightBaseline/compare/v0.1.6-beta.1...v0.1.6-beta.2
 [0.1.6-beta.1]: https://github.com/alien2003/NightBaseline/compare/v0.1.5...v0.1.6-beta.1
 [0.1.5]: https://github.com/alien2003/NightBaseline/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/alien2003/NightBaseline/compare/v0.1.3...v0.1.4
